@@ -1,0 +1,15 @@
+package elm.order.service;
+
+import elm.common.entity.Orders;
+
+import java.util.List;
+
+public interface IOrdersService {
+    int createOrders(Orders orders);
+    Orders getOrdersById(Integer orderId);
+    List<Orders> listOrdersByUserId(String userId);
+    List<Orders> findOrdersByUserAndState(String userId, Integer orderState);
+    List<Orders> findOrderHistory(String userId);
+    Orders getOrdersWithDetails(Integer orderId);
+    boolean payOrders(Integer orderId);
+}

@@ -1,0 +1,36 @@
+server:
+  port: 17000
+spring:
+  application:
+    name: config-service
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          search-locations: file:///e:/Code/Service/Elm_SpringCloud_Config
+    bus:
+      enabled: true
+      destination: springCloudBus
+      rabbit:
+        host: localhost
+        port: 5672
+        username: guest
+        password: guest
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eurekaService19000:19000/eureka/,http://eurekaService19001:19001/eureka/,http://eurekaService19002:19002/eureka/
+  instance:
+    prefer-ip-address: true
+management:
+  endpoints:
+    web:
+      exposure:
+        include: bus-refresh,health,info,refresh,busrefresh
