@@ -8,8 +8,8 @@ import org.springframework.cloud.openfeign.EnableFeignClients;
 @SpringBootApplication
 @EnableDiscoveryClient
 @EnableFeignClients
-public class ServiceOrder15003Application {
+public class Service15004Application {
     public static void main(String[] args) {
-        SpringApplication.run(ServiceOrder15003Application.class, args);
+        SpringApplication.run(Service15004Application.class, args);
     }
 }
