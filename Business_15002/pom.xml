@@ -9,9 +9,9 @@
         <version>1.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>Order_Service</artifactId>
-    <name>Order_Service</name>
-    <description>订单微服务 - 订单管理、订单详情</description>
+    <artifactId>Business_15002</artifactId>
+    <name>Business_15002</name>
+    <description>商家微服务 - 商家管理、食品管理</description>
 
     <dependencies>
         <dependency>

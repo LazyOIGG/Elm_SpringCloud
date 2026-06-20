@@ -9,9 +9,9 @@
         <version>1.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>Business_Service</artifactId>
-    <name>Business_Service</name>
-    <description>商家微服务 - 商家管理、食品管理</description>
+    <artifactId>User_15001</artifactId>
+    <name>User_15001</name>
+    <description>用户微服务 - 用户注册、登录、认证</description>
 
     <dependencies>
         <dependency>

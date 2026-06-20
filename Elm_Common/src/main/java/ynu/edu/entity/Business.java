@@ -1,5 +1,6 @@
 package ynu.edu.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -44,6 +45,7 @@ public class Business {
     private String remarks;
 
     @OneToMany(mappedBy = "business", fetch = FetchType.LAZY)
+    @JsonIgnore
     @Builder.Default
     private List<Food> foodList = new ArrayList<>();
 }

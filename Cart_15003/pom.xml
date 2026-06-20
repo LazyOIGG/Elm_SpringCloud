@@ -9,8 +9,8 @@
         <version>1.0-SNAPSHOT</version>
     </parent>
 
-    <artifactId>Cart_Service</artifactId>
-    <name>Cart_Service</name>
+    <artifactId>Cart_15003</artifactId>
+    <name>Cart_15003</name>
     <description>购物车微服务 - 购物车管理</description>
 
     <dependencies>
