@@ -58,7 +58,7 @@ Config_17000 → Config_17001 → Config_17002
 
 > **注意**：
 > - Config 服务依赖 RabbitMQ，请确保 RabbitMQ 已启动
-> - 配置文件默认从本地 `file:///e:/Code/Service/Elm_SpringCloud_Config` 读取
+> - 配置文件从 GitHub 仓库 `https://github.com/LazyOIGG/Elm_SpringCloud_Config.git` 读取
 
 ### 3. 启动业务服务
 
@@ -87,25 +87,30 @@ Gateway_13000
 
 ## 数据库配置
 
-各业务服务连接的数据库：
+所有业务服务连接同一个数据库 `elm`，包含以下 7 张表：
 
-| 服务               | 数据库          | 说明        |
-|------------------|--------------|-----------|
-| User_Service     | elm_user     | 用户表       |
-| Business_Service | elm_business | 商家表、食品表   |
-| Cart_Service     | elm_cart     | 购物车表      |
-| Order_Service    | elm_order    | 订单表、订单明细表 |
+| 表名              | 说明    | 所属服务             |
+|-----------------|-------|------------------|
+| user            | 用户表   | User_Service     |
+| business        | 商家表   | Business_Service |
+| food            | 食品表   | Business_Service |
+| cart            | 购物车表  | Cart_Service     |
+| orders          | 订单表   | Order_Service    |
+| orderdetailet   | 订单明细表 | Order_Service    |
+| deliveryaddress | 收货地址表 | User_Service     |
 
 ## API 网关路由
 
 所有请求通过 Gateway（端口 13000）访问：
 
-| 路径前缀         | 转发服务             | 示例                                                |
-|--------------|------------------|---------------------------------------------------|
-| /user/**     | User_Service     | POST /user/UserController/getUserByIdByPass       |
-| /business/** | Business_Service | POST /business/BusinessController/listAllBusiness |
-| /cart/**     | Cart_Service     | POST /cart/CartController/listCart                |
-| /order/**    | Order_Service    | POST /order/OrdersController/createOrders         |
+| 路径前缀                          | 转发服务             | 示例                                                          |
+|-------------------------------|------------------|-------------------------------------------------------------|
+| /UserController/**            | User_Service     | POST /UserController/getUserByIdByPass                      |
+| /DeliveryAddressController/** | User_Service     | POST /DeliveryAddressController/listDeliveryAddressByUserId |
+| /BusinessController/**        | Business_Service | POST /BusinessController/listAllBusiness                    |
+| /FoodController/**            | Business_Service | POST /FoodController/listFoodByBusinessId                   |
+| /CartController/**            | Cart_Service     | POST /CartController/listCart                               |
+| /OrdersController/**          | Order_Service    | POST /OrdersController/createOrders                         |
 
 ## API 文档
 
@@ -143,4 +148,12 @@ http://localhost:{port}/doc.html
 
 ### 4. 数据库连接失败
 
-检查 MySQL 服务是否启动，数据库连接配置是否正确。
+检查 MySQL 服务是否启动，数据库名是否为 `elm`，连接配置是否正确。
+
+### 5. Config Server 无法拉取配置
+
+检查 GitHub 仓库地址是否正确，网络是否可访问。
+
+### 6. 前端无法调用后端
+
+检查 Gateway 是否启动，前端 baseURL 是否指向 `http://localhost:13000`。
