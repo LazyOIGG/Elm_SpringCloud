@@ -13,10 +13,10 @@
 
     <modules>
         <module>Elm_Common</module>
-        <module>User_15001</module>
-        <module>Business_15002</module>
-        <module>Cart_15003</module>
-        <module>Order_15004</module>
+        <module>Service_Business_15001</module>
+        <module>Service_Cart_15002</module>
+        <module>Service_Order_15003</module>
+        <module>Service_User_15004</module>
         <module>Gateway_13000</module>
         <module>Eureka_19000</module>
         <module>Eureka_19001</module>

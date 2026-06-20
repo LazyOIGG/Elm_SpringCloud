@@ -9,7 +9,7 @@ spring:
         webflux:
           routes:
             - id: user-service-route
-              uri: lb://user-service
+              uri: lb://service-user
               predicates:
                 - Path=/UserController/**, /DeliveryAddressController/**
               filters:
@@ -19,7 +19,7 @@ spring:
                     name: user-service-breaker
                     fallbackUri: forward:/fallback
             - id: business-service-route
-              uri: lb://business-service
+              uri: lb://service-business
               predicates:
                 - Path=/BusinessController/**, /FoodController/**
               filters:
@@ -29,7 +29,7 @@ spring:
                     name: business-service-breaker
                     fallbackUri: forward:/fallback
             - id: cart-service-route
-              uri: lb://cart-service
+              uri: lb://service-cart
               predicates:
                 - Path=/CartController/**
               filters:
@@ -39,7 +39,7 @@ spring:
                     name: cart-service-breaker
                     fallbackUri: forward:/fallback
             - id: order-service-route
-              uri: lb://order-service
+              uri: lb://service-order
               predicates:
                 - Path=/OrdersController/**
               filters:
