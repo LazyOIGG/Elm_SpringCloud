@@ -5,9 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import elm.business.service.IBusinessService;
 import elm.common.entity.Business;
-import elm.common.entity.Food;
 import elm.business.repository.BusinessRepository;
-import elm.business.repository.FoodRepository;
 
 import java.util.List;
 
@@ -17,7 +15,6 @@ import java.util.List;
 public class BusinessServiceImpl implements IBusinessService {
 
     private final BusinessRepository businessRepository;
-    private final FoodRepository foodRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -35,11 +32,5 @@ public class BusinessServiceImpl implements IBusinessService {
     @Transactional(readOnly = true)
     public List<Business> listAllBusiness() {
         return businessRepository.findAllByOrderByBusinessId();
-    }
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<Food> listFoodByBusinessId(Integer businessId) {
-        return foodRepository.findByBusinessId(businessId);
     }
 }

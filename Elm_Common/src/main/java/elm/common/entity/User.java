@@ -31,5 +31,5 @@ public class User {
 
     @Builder.Default
     @Column(nullable = false)
-    private Integer delTag = 0;
+    private Integer delTag = 1;
 }

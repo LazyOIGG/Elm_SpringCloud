@@ -3,21 +3,15 @@ server:
 spring:
   application:
     name: config-service
-  profiles:
-    active: native
   cloud:
     config:
       server:
-        native:
-          search-locations: file:///e:/Code/Service/Elm_SpringCloud_Config
+        git:
+          uri: https://github.com/LazyOIGG/Elm_SpringCloud_Config.git
+          default-label: master
     bus:
       enabled: true
       destination: springCloudBus
-      rabbit:
-        host: localhost
-        port: 5672
-        username: guest
-        password: guest
   rabbitmq:
     host: localhost
     port: 5672

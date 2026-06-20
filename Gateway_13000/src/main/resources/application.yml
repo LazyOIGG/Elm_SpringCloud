@@ -5,73 +5,87 @@ spring:
     name: gateway-server
   cloud:
     gateway:
-      routes:
-        - id: user-service-route
-          uri: lb://user-service
-          predicates:
-            - Path=/user/**
-          filters:
-            - StripPrefix=1
-            - name: CircuitBreaker
-              args:
-                name: user-service-breaker
-                fallbackUri: forward:/fallback
-        - id: business-service-route
-          uri: lb://business-service
-          predicates:
-            - Path=/business/**
-          filters:
-            - StripPrefix=1
-            - name: CircuitBreaker
-              args:
-                name: business-service-breaker
-                fallbackUri: forward:/fallback
-        - id: cart-service-route
-          uri: lb://cart-service
-          predicates:
-            - Path=/cart/**
-          filters:
-            - StripPrefix=1
-            - name: CircuitBreaker
-              args:
-                name: cart-service-breaker
-                fallbackUri: forward:/fallback
-        - id: order-service-route
-          uri: lb://order-service
-          predicates:
-            - Path=/order/**
-          filters:
-            - StripPrefix=1
-            - name: CircuitBreaker
-              args:
-                name: order-service-breaker
-                fallbackUri: forward:/fallback
-    gateway:
-      default-filters:
-        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
-      globalcors:
-        cors-configurations:
-          '[/**]':
-            allowedOriginPatterns: "*"
-            allowedMethods: "*"
-            allowedHeaders: "*"
-            allowCredentials: true
-  resilience4j:
-    circuitbreaker:
-      configs:
-        default:
-          register-health-indicator: true
-          sliding-window-size: 10
-          minimum-number-of-calls: 5
-          failure-rate-threshold: 50
-          wait-duration-in-open-state: 10s
-          permitted-number-of-calls-in-half-open-state: 3
-          automatic-transition-from-open-to-half-open-enabled: true
-          allow-mock-pillars-on-false: true
-    timelimiter:
-      configs:
-        default:
-          timeout-duration: 60s
+      server:
+        webflux:
+          routes:
+            - id: user-service-route
+              uri: lb://user-service
+              predicates:
+                - Path=/UserController/**, /DeliveryAddressController/**
+              filters:
+                - StripPrefix=0
+                - name: CircuitBreaker
+                  args:
+                    name: user-service-breaker
+                    fallbackUri: forward:/fallback
+            - id: business-service-route
+              uri: lb://business-service
+              predicates:
+                - Path=/BusinessController/**, /FoodController/**
+              filters:
+                - StripPrefix=0
+                - name: CircuitBreaker
+                  args:
+                    name: business-service-breaker
+                    fallbackUri: forward:/fallback
+            - id: cart-service-route
+              uri: lb://cart-service
+              predicates:
+                - Path=/CartController/**
+              filters:
+                - StripPrefix=0
+                - name: CircuitBreaker
+                  args:
+                    name: cart-service-breaker
+                    fallbackUri: forward:/fallback
+            - id: order-service-route
+              uri: lb://order-service
+              predicates:
+                - Path=/OrdersController/**
+              filters:
+                - StripPrefix=0
+                - name: CircuitBreaker
+                  args:
+                    name: order-service-breaker
+                    fallbackUri: forward:/fallback
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOriginPatterns: "*"
+                allowedMethods: "*"
+                allowedHeaders: "*"
+                allowCredentials: true
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+    instances:
+      user-service-breaker:
+        base-config: default
+      business-service-breaker:
+        base-config: default
+      cart-service-breaker:
+        base-config: default
+      order-service-breaker:
+        base-config: default
+  ratelimiter:
+    configs:
+      default:
+        limit-refresh-period: 2s
+        limit-for-period: 5
+        timeout-duration: 0s
+    instances:
+      gateway-ratelimiter:
+        base-config: default
+
 eureka:
   client:
     service-url:

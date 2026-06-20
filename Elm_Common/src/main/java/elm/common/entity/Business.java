@@ -6,6 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,9 +36,9 @@ public class Business {
 
     private Integer orderTypeId;
 
-    private Double starPrice;
+    private BigDecimal starPrice;
 
-    private Double deliveryPrice;
+    private BigDecimal deliveryPrice;
 
     @Column(length = 200)
     private String remarks;

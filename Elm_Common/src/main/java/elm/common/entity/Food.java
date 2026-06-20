@@ -6,6 +6,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
+
 @Entity
 @Table(name = "food")
 @Data
@@ -27,7 +29,7 @@ public class Food {
     @Column(length = 200)
     private String foodImg;
 
-    private Double foodPrice;
+    private BigDecimal foodPrice;
 
     @Column(length = 200)
     private String remarks;
