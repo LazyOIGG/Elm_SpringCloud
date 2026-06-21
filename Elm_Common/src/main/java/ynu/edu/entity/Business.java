@@ -23,16 +23,16 @@ public class Business {
     @Column(name = "businessId")
     private Integer businessId;
 
-    @Column(length = 100)
+    @Column(length = 40)
     private String businessName;
 
-    @Column(length = 200)
+    @Column(length = 50)
     private String businessAddress;
 
-    @Column(length = 500)
+    @Column(length = 40)
     private String businessExplain;
 
-    @Column(length = 200)
+    @Column(columnDefinition = "mediumtext")
     private String businessImg;
 
     private Integer orderTypeId;
@@ -41,7 +41,7 @@ public class Business {
 
     private BigDecimal deliveryPrice;
 
-    @Column(length = 200)
+    @Column(length = 40)
     private String remarks;
 
     @OneToMany(mappedBy = "business", fetch = FetchType.LAZY)

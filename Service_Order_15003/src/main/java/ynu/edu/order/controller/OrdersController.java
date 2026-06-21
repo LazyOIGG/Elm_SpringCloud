@@ -62,7 +62,7 @@ public class OrdersController {
 
     @PostMapping("/payOrders")
     @Operation(summary = "支付订单")
-    public ApiResponse<String> payOrders(@RequestParam Integer orderId) {
+    public ApiResponse<String> payOrders(@RequestParam("orderId") Integer orderId) {
         boolean success = ordersService.payOrders(orderId);
         if (success) {
             return ApiResponse.success("支付成功", null);

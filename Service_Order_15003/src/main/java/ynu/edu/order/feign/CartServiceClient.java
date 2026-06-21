@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import ynu.edu.order.feign.dto.CartRequest;
 
-@FeignClient(name = "service-cart", fallbackFactory = CartServiceFallbackFactory.class)
+@FeignClient(name = "service-cart")
 public interface CartServiceClient {
 
     @PostMapping("/CartController/listCart")

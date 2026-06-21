@@ -24,7 +24,7 @@ public class Cart {
     @Column(nullable = false)
     private Integer businessId;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     private String userId;
 
     @Builder.Default

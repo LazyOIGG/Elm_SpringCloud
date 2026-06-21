@@ -23,4 +23,10 @@ public class FoodController {
     public ApiResponse<List<Food>> listFoodByBusinessId(@RequestBody Integer businessId) {
         return ApiResponse.success(foodService.listFoodByBusinessId(businessId));
     }
+
+    @PostMapping("/getFoodById")
+    @Operation(summary = "按ID查食品")
+    public ApiResponse<Food> getFoodById(@RequestBody Integer foodId) {
+        return ApiResponse.success(foodService.getFoodById(foodId));
+    }
 }

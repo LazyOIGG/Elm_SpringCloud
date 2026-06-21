@@ -11,10 +11,10 @@ import java.util.List;
 @Repository
 public interface OrdersRepository extends JpaRepository<Orders, Integer> {
 
-    @Query("SELECT o FROM Orders o WHERE o.userId = :userId ORDER BY o.orderId DESC")
+    @Query("SELECT DISTINCT o FROM Orders o LEFT JOIN FETCH o.list WHERE o.userId = :userId ORDER BY o.orderId DESC")
     List<Orders> findOrdersByUserId(@Param("userId") String userId);
 
-    @Query("SELECT o FROM Orders o WHERE o.userId = :userId AND o.orderState = :orderState ORDER BY o.orderId DESC")
+    @Query("SELECT DISTINCT o FROM Orders o LEFT JOIN FETCH o.list WHERE o.userId = :userId AND o.orderState = :orderState ORDER BY o.orderId DESC")
     List<Orders> findOrdersByUserAndState(@Param("userId") String userId, @Param("orderState") Integer orderState);
 
     @Query("SELECT DISTINCT o FROM Orders o LEFT JOIN FETCH o.list WHERE o.userId = :userId ORDER BY o.orderId DESC")

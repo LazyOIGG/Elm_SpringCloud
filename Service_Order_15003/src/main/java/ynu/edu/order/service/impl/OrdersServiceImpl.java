@@ -4,11 +4,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ynu.edu.order.service.IOrdersService;
+import org.springframework.web.client.RestTemplate;
+import ynu.edu.dto.ApiResponse;
+import ynu.edu.entity.Business;
+import ynu.edu.entity.Food;
 import ynu.edu.entity.OrderDetail;
 import ynu.edu.entity.Orders;
 import ynu.edu.order.repository.OrderDetailRepository;
 import ynu.edu.order.repository.OrdersRepository;
+import ynu.edu.order.service.IOrdersService;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -22,6 +26,7 @@ public class OrdersServiceImpl implements IOrdersService {
 
     private final OrdersRepository ordersRepository;
     private final OrderDetailRepository orderDetailRepository;
+    private final RestTemplate restTemplate;
 
     @Override
     public int createOrders(Orders orders) {
@@ -41,25 +46,37 @@ public class OrdersServiceImpl implements IOrdersService {
     @Override
     @Transactional(readOnly = true)
     public Orders getOrdersById(Integer orderId) {
-        return ordersRepository.findById(orderId).orElse(null);
+        Orders order = ordersRepository.findById(orderId).orElse(null);
+        if (order != null) {
+            // 填充商家信息
+            fillBusinessInfo(order);
+        }
+        return order;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Orders> listOrdersByUserId(String userId) {
-        return ordersRepository.findOrdersByUserId(userId);
+        List<Orders> orders = ordersRepository.findOrdersByUserId(userId);
+        // 为每个订单填充商家信息
+        orders.forEach(this::fillBusinessInfo);
+        return orders;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Orders> findOrdersByUserAndState(String userId, Integer orderState) {
-        return ordersRepository.findOrdersByUserAndState(userId, orderState);
+        List<Orders> orders = ordersRepository.findOrdersByUserAndState(userId, orderState);
+        orders.forEach(this::fillBusinessInfo);
+        return orders;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Orders> findOrderHistory(String userId) {
-        return ordersRepository.findOrderHistory(userId);
+        List<Orders> orders = ordersRepository.findOrderHistory(userId);
+        orders.forEach(this::fillBusinessInfo);
+        return orders;
     }
 
     @Override
@@ -72,6 +89,8 @@ public class OrdersServiceImpl implements IOrdersService {
                 List<OrderDetail> details = orderDetailRepository.findByOrderId(orderId);
                 order.setList(details);
             }
+            // 填充商家信息
+            fillBusinessInfo(order);
             return order;
         }
         return null;
@@ -86,5 +105,78 @@ public class OrdersServiceImpl implements IOrdersService {
             return true;
         }
         return false;
+    }
+
+    /**
+     * 填充商家信息
+     */
+    private void fillBusinessInfo(Orders order) {
+        try {
+            // 通过商家服务获取商家信息
+            String url = "http://SERVICE-BUSINESS/BusinessController/getBusinessById";
+            ApiResponse<Business> response = restTemplate.postForObject(url, order.getBusinessId(), ApiResponse.class);
+            if (response != null && response.getCode() == 0 && response.getData() != null) {
+                Business business = new Business();
+                // 手动映射字段（因为 RestTemplate 返回的是 LinkedHashMap）
+                java.util.Map<String, Object> data = (java.util.Map<String, Object>) response.getData();
+                business.setBusinessId((Integer) data.get("businessId"));
+                business.setBusinessName((String) data.get("businessName"));
+                business.setBusinessExplain((String) data.get("businessExplain"));
+                business.setBusinessImg((String) data.get("businessImg"));
+                business.setBusinessAddress((String) data.get("businessAddress"));
+                if (data.get("deliveryPrice") != null) {
+                    business.setDeliveryPrice(new java.math.BigDecimal(data.get("deliveryPrice").toString()));
+                }
+                if (data.get("starPrice") != null) {
+                    business.setStarPrice(new java.math.BigDecimal(data.get("starPrice").toString()));
+                }
+                order.setBusiness(business);
+            }
+        } catch (Exception e) {
+            log.warn("获取商家信息失败: businessId={}, error={}", order.getBusinessId(), e.getMessage());
+            // 设置默认商家信息
+            Business business = new Business();
+            business.setBusinessId(order.getBusinessId());
+            business.setBusinessName("商家#" + order.getBusinessId());
+            order.setBusiness(business);
+        }
+
+        // 填充订单明细中的食品信息
+        if (order.getList() != null) {
+            order.getList().forEach(this::fillFoodInfo);
+        }
+    }
+
+    /**
+     * 填充食品信息
+     */
+    private void fillFoodInfo(OrderDetail detail) {
+        try {
+            // 通过商家服务获取食品信息
+            String url = "http://SERVICE-BUSINESS/FoodController/getFoodById";
+            ApiResponse<Food> response = restTemplate.postForObject(url, detail.getFoodId(), ApiResponse.class);
+            if (response != null && response.getCode() == 0 && response.getData() != null) {
+                Food food = new Food();
+                // 手动映射字段
+                java.util.Map<String, Object> data = (java.util.Map<String, Object>) response.getData();
+                food.setFoodId((Integer) data.get("foodId"));
+                food.setFoodName((String) data.get("foodName"));
+                food.setFoodExplain((String) data.get("foodExplain"));
+                food.setFoodImg((String) data.get("foodImg"));
+                if (data.get("foodPrice") != null) {
+                    food.setFoodPrice(new java.math.BigDecimal(data.get("foodPrice").toString()));
+                }
+                food.setBusinessId((Integer) data.get("businessId"));
+                detail.setFood(food);
+            }
+        } catch (Exception e) {
+            log.warn("获取食品信息失败: foodId={}, error={}", detail.getFoodId(), e.getMessage());
+            // 设置默认食品信息
+            Food food = new Food();
+            food.setFoodId(detail.getFoodId());
+            food.setFoodName("食品#" + detail.getFoodId());
+            food.setFoodPrice(java.math.BigDecimal.ZERO);
+            detail.setFood(food);
+        }
     }
 }

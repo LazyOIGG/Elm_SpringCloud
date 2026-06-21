@@ -22,17 +22,18 @@ public class Orders {
     @Column(name = "orderId")
     private Integer orderId;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     private String userId;
 
     @Column(nullable = false)
     private Integer businessId;
 
-    @Column(length = 50)
+    @Column(length = 20)
     private String orderDate;
 
     private BigDecimal orderTotal;
 
+    @Column(nullable = false)
     private Integer daId;
 
     @Builder.Default
@@ -42,4 +43,8 @@ public class Orders {
     @OneToMany(mappedBy = "orderId", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
     @Builder.Default
     private List<OrderDetail> list = new ArrayList<>();
+
+    // 商家信息（非数据库字段，用于前端显示）
+    @Transient
+    private Business business;
 }

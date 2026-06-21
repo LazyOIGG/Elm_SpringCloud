@@ -21,18 +21,18 @@ public class Food {
     @Column(name = "foodId")
     private Integer foodId;
 
-    @Column(length = 100)
+    @Column(length = 30)
     private String foodName;
 
-    @Column(length = 500)
+    @Column(length = 30)
     private String foodExplain;
 
-    @Column(length = 200)
+    @Column(columnDefinition = "mediumtext")
     private String foodImg;
 
     private BigDecimal foodPrice;
 
-    @Column(length = 200)
+    @Column(length = 40)
     private String remarks;
 
     @Column(nullable = false)

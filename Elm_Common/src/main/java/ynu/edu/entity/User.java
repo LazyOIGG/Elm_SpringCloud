@@ -14,19 +14,18 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class User {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "userId")
+    @Column(name = "userId", length = 20)
     private String userId;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 20)
     private String password;
 
-    @Column(length = 50)
+    @Column(length = 20)
     private String userName;
 
     private Integer userSex;
 
-    @Column(length = 200)
+    @Column(columnDefinition = "mediumtext")
     private String userImg;
 
     @Builder.Default

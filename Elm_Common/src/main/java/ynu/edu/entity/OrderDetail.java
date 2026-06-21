@@ -26,4 +26,8 @@ public class OrderDetail {
 
     @Column(nullable = false)
     private Integer quantity;
+
+    // 食品信息（非数据库字段，用于前端显示）
+    @Transient
+    private Food food;
 }

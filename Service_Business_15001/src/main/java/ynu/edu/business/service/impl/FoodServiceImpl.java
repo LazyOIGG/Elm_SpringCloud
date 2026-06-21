@@ -21,4 +21,10 @@ public class FoodServiceImpl implements IFoodService {
     public List<Food> listFoodByBusinessId(Integer businessId) {
         return foodRepository.findByBusinessId(businessId);
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Food getFoodById(Integer foodId) {
+        return foodRepository.findById(foodId).orElse(null);
+    }
 }
