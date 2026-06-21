@@ -56,4 +56,15 @@ public class CartController {
             return ApiResponse.error("删除失败：" + e.getMessage());
         }
     }
+
+    @PostMapping("/clearCart")
+    @Operation(summary = "清空购物车")
+    public ApiResponse<String> clearCart(@RequestBody Cart cart) {
+        try {
+            cartService.clearCart(cart.getUserId(), cart.getBusinessId());
+            return ApiResponse.success("清空成功", null);
+        } catch (Exception e) {
+            return ApiResponse.error("清空失败：" + e.getMessage());
+        }
+    }
 }
