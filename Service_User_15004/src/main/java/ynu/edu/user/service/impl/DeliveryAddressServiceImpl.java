@@ -17,8 +17,9 @@ public class DeliveryAddressServiceImpl implements IDeliveryAddressService {
     private final DeliveryAddressRepository deliveryAddressRepository;
 
     @Override
-    public void saveDeliveryAddress(DeliveryAddress deliveryAddress) {
-        deliveryAddressRepository.save(deliveryAddress);
+    public Integer saveDeliveryAddress(DeliveryAddress deliveryAddress) {
+        DeliveryAddress saved = deliveryAddressRepository.save(deliveryAddress);
+        return saved.getDaId();
     }
 
     @Override
@@ -34,12 +35,14 @@ public class DeliveryAddressServiceImpl implements IDeliveryAddressService {
     }
 
     @Override
-    public void updateDeliveryAddress(DeliveryAddress deliveryAddress) {
+    public boolean updateDeliveryAddress(DeliveryAddress deliveryAddress) {
         deliveryAddressRepository.save(deliveryAddress);
+        return true;
     }
 
     @Override
-    public void removeDeliveryAddress(Integer daId) {
+    public boolean removeDeliveryAddress(Integer daId) {
         deliveryAddressRepository.deleteById(daId);
+        return true;
     }
 }

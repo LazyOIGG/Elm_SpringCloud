@@ -48,6 +48,5 @@ public class Orders {
 
     // 商家信息（非数据库字段，用于前端显示）
     @Transient
-    @JsonIgnore
     private Business business;
 }

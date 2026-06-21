@@ -20,10 +20,10 @@ public class DeliveryAddressController {
 
     @PostMapping("/saveDeliveryAddress")
     @Operation(summary = "新增收货地址")
-    public ApiResponse<String> saveDeliveryAddress(@RequestBody DeliveryAddress deliveryAddress) {
+    public ApiResponse<Integer> saveDeliveryAddress(@RequestBody DeliveryAddress deliveryAddress) {
         try {
-            deliveryAddressService.saveDeliveryAddress(deliveryAddress);
-            return ApiResponse.success("新增成功", null);
+            Integer daId = deliveryAddressService.saveDeliveryAddress(deliveryAddress);
+            return ApiResponse.success("新增成功", daId);
         } catch (Exception e) {
             return ApiResponse.error("新增失败：" + e.getMessage());
         }
@@ -43,10 +43,10 @@ public class DeliveryAddressController {
 
     @PutMapping("/updateDeliveryAddress")
     @Operation(summary = "更新收货地址")
-    public ApiResponse<String> updateDeliveryAddress(@RequestBody DeliveryAddress deliveryAddress) {
+    public ApiResponse<Boolean> updateDeliveryAddress(@RequestBody DeliveryAddress deliveryAddress) {
         try {
-            deliveryAddressService.updateDeliveryAddress(deliveryAddress);
-            return ApiResponse.success("更新成功", null);
+            boolean result = deliveryAddressService.updateDeliveryAddress(deliveryAddress);
+            return ApiResponse.success("更新成功", result);
         } catch (Exception e) {
             return ApiResponse.error("更新失败：" + e.getMessage());
         }
@@ -54,10 +54,10 @@ public class DeliveryAddressController {
 
     @DeleteMapping("/removeDeliveryAddress")
     @Operation(summary = "删除收货地址")
-    public ApiResponse<String> removeDeliveryAddress(@RequestBody DeliveryAddress deliveryAddress) {
+    public ApiResponse<Boolean> removeDeliveryAddress(@RequestBody DeliveryAddress deliveryAddress) {
         try {
-            deliveryAddressService.removeDeliveryAddress(deliveryAddress.getDaId());
-            return ApiResponse.success("删除成功", null);
+            boolean result = deliveryAddressService.removeDeliveryAddress(deliveryAddress.getDaId());
+            return ApiResponse.success("删除成功", result);
         } catch (Exception e) {
             return ApiResponse.error("删除失败：" + e.getMessage());
         }
