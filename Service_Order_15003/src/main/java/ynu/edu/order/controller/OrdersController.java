@@ -29,6 +29,17 @@ public class OrdersController {
         }
     }
 
+    @PostMapping("/createBatchOrders")
+    @Operation(summary = "批量创建订单")
+    public ApiResponse<List<Integer>> createBatchOrders(@RequestBody List<Orders> ordersList) {
+        try {
+            List<Integer> orderIds = ordersService.createBatchOrders(ordersList);
+            return ApiResponse.success("批量创建订单成功", orderIds);
+        } catch (Exception e) {
+            return ApiResponse.error("批量创建订单失败：" + e.getMessage());
+        }
+    }
+
     @PostMapping("/getOrdersById")
     @Operation(summary = "订单详情（含明细）")
     public ApiResponse<Orders> getOrdersById(@RequestBody Integer orderId) {

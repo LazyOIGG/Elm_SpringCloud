@@ -44,6 +44,17 @@ public class OrdersServiceImpl implements IOrdersService {
     }
 
     @Override
+    @Transactional
+    public List<Integer> createBatchOrders(List<Orders> ordersList) {
+        List<Integer> orderIds = new java.util.ArrayList<>();
+        for (Orders orders : ordersList) {
+            int orderId = createOrders(orders);
+            orderIds.add(orderId);
+        }
+        return orderIds;
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public Orders getOrdersById(Integer orderId) {
         Orders order = ordersRepository.findById(orderId).orElse(null);
