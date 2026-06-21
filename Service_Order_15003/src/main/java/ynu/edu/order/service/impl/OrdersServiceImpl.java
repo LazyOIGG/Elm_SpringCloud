@@ -32,11 +32,17 @@ public class OrdersServiceImpl implements IOrdersService {
     public int createOrders(Orders orders) {
         orders.setOrderDate(LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
         orders.setOrderState(0);
-        Orders savedOrder = ordersRepository.save(orders);
 
-        if (orders.getList() != null) {
+        log.info("创建订单: userId={}, businessId={}, orderTotal={}", orders.getUserId(), orders.getBusinessId(), orders.getOrderTotal());
+        log.info("订单明细数量: {}", orders.getList() != null ? orders.getList().size() : 0);
+
+        Orders savedOrder = ordersRepository.save(orders);
+        log.info("订单已保存: orderId={}", savedOrder.getOrderId());
+
+        if (orders.getList() != null && !orders.getList().isEmpty()) {
             for (OrderDetail detail : orders.getList()) {
                 detail.setOrderId(savedOrder.getOrderId());
+                log.info("保存订单明细: orderId={}, foodId={}, quantity={}", savedOrder.getOrderId(), detail.getFoodId(), detail.getQuantity());
                 orderDetailRepository.save(detail);
             }
         }
