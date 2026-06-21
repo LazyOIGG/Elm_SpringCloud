@@ -75,8 +75,14 @@ public class OrdersServiceImpl implements IOrdersService {
     @Transactional(readOnly = true)
     public List<Orders> listOrdersByUserId(String userId) {
         List<Orders> orders = ordersRepository.findOrdersByUserId(userId);
-        // 为每个订单填充商家信息
-        orders.forEach(this::fillBusinessInfo);
+        // 为每个订单填充订单明细和商家信息
+        orders.forEach(order -> {
+            // 加载订单明细
+            List<OrderDetail> details = orderDetailRepository.findByOrderId(order.getOrderId());
+            order.setList(details);
+            // 填充商家信息和食品信息
+            fillBusinessInfo(order);
+        });
         return orders;
     }
 
@@ -84,7 +90,11 @@ public class OrdersServiceImpl implements IOrdersService {
     @Transactional(readOnly = true)
     public List<Orders> findOrdersByUserAndState(String userId, Integer orderState) {
         List<Orders> orders = ordersRepository.findOrdersByUserAndState(userId, orderState);
-        orders.forEach(this::fillBusinessInfo);
+        orders.forEach(order -> {
+            List<OrderDetail> details = orderDetailRepository.findByOrderId(order.getOrderId());
+            order.setList(details);
+            fillBusinessInfo(order);
+        });
         return orders;
     }
 
@@ -92,21 +102,23 @@ public class OrdersServiceImpl implements IOrdersService {
     @Transactional(readOnly = true)
     public List<Orders> findOrderHistory(String userId) {
         List<Orders> orders = ordersRepository.findOrderHistory(userId);
-        orders.forEach(this::fillBusinessInfo);
+        orders.forEach(order -> {
+            List<OrderDetail> details = orderDetailRepository.findByOrderId(order.getOrderId());
+            order.setList(details);
+            fillBusinessInfo(order);
+        });
         return orders;
     }
 
     @Override
     @Transactional(readOnly = true)
     public Orders getOrdersWithDetails(Integer orderId) {
-        List<Orders> list = ordersRepository.findOrdersByIdWithDetails(orderId);
-        if (list != null && !list.isEmpty()) {
-            Orders order = list.get(0);
-            if (order.getList() == null || order.getList().isEmpty()) {
-                List<OrderDetail> details = orderDetailRepository.findByOrderId(orderId);
-                order.setList(details);
-            }
-            // 填充商家信息
+        Orders order = ordersRepository.findById(orderId).orElse(null);
+        if (order != null) {
+            // 从 orderDetailRepository 查询订单明细
+            List<OrderDetail> details = orderDetailRepository.findByOrderId(orderId);
+            order.setList(details);
+            // 填充商家信息和食品信息
             fillBusinessInfo(order);
             return order;
         }
