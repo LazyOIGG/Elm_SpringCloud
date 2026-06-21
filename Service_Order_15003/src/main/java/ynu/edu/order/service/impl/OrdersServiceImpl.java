@@ -143,7 +143,9 @@ public class OrdersServiceImpl implements IOrdersService {
         try {
             // 通过商家服务获取商家信息
             String url = "http://SERVICE-BUSINESS/BusinessController/getBusinessById";
+            log.info("调用商家服务获取商家信息: businessId={}", order.getBusinessId());
             ApiResponse<Business> response = restTemplate.postForObject(url, order.getBusinessId(), ApiResponse.class);
+            log.info("商家服务响应: {}", response);
             if (response != null && response.getCode() == 0 && response.getData() != null) {
                 Business business = new Business();
                 // 手动映射字段（因为 RestTemplate 返回的是 LinkedHashMap）
@@ -160,9 +162,12 @@ public class OrdersServiceImpl implements IOrdersService {
                     business.setStarPrice(new java.math.BigDecimal(data.get("starPrice").toString()));
                 }
                 order.setBusiness(business);
+                log.info("商家信息填充成功: businessName={}", business.getBusinessName());
+            } else {
+                log.warn("商家服务返回数据为空或格式错误: response={}", response);
             }
         } catch (Exception e) {
-            log.warn("获取商家信息失败: businessId={}, error={}", order.getBusinessId(), e.getMessage());
+            log.error("获取商家信息失败: businessId={}, error={}", order.getBusinessId(), e.getMessage(), e);
             // 设置默认商家信息
             Business business = new Business();
             business.setBusinessId(order.getBusinessId());
@@ -183,7 +188,9 @@ public class OrdersServiceImpl implements IOrdersService {
         try {
             // 通过商家服务获取食品信息
             String url = "http://SERVICE-BUSINESS/FoodController/getFoodById";
+            log.info("调用商家服务获取食品信息: foodId={}", detail.getFoodId());
             ApiResponse<Food> response = restTemplate.postForObject(url, detail.getFoodId(), ApiResponse.class);
+            log.info("食品服务响应: {}", response);
             if (response != null && response.getCode() == 0 && response.getData() != null) {
                 Food food = new Food();
                 // 手动映射字段
@@ -197,9 +204,12 @@ public class OrdersServiceImpl implements IOrdersService {
                 }
                 food.setBusinessId((Integer) data.get("businessId"));
                 detail.setFood(food);
+                log.info("食品信息填充成功: foodName={}", food.getFoodName());
+            } else {
+                log.warn("食品服务返回数据为空或格式错误: response={}", response);
             }
         } catch (Exception e) {
-            log.warn("获取食品信息失败: foodId={}, error={}", detail.getFoodId(), e.getMessage());
+            log.error("获取食品信息失败: foodId={}, error={}", detail.getFoodId(), e.getMessage(), e);
             // 设置默认食品信息
             Food food = new Food();
             food.setFoodId(detail.getFoodId());
