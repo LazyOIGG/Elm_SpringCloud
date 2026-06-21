@@ -1,5 +1,6 @@
 package ynu.edu.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -40,11 +41,13 @@ public class Orders {
     @Column(nullable = false)
     private Integer orderState = 0;
 
-    @OneToMany(mappedBy = "orderId", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
+    // 订单明细（非数据库字段，用于前端显示和数据传输）
+    @Transient
     @Builder.Default
     private List<OrderDetail> list = new ArrayList<>();
 
     // 商家信息（非数据库字段，用于前端显示）
     @Transient
+    @JsonIgnore
     private Business business;
 }
