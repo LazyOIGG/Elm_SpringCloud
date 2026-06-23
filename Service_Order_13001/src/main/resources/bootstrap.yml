@@ -1,0 +1,36 @@
+server:
+  port: 13001
+spring:
+  main:
+    allow-bean-definition-overriding: true
+  application:
+    name: service-order
+  cloud:
+    config:
+      discovery:
+        enabled: true
+        service-id: config-service
+      label: master
+      profile: dev
+    bus:
+      enabled: true
+      destination: springCloudBus
+  rabbitmq:
+    host: localhost
+    port: 5672
+    username: guest
+    password: guest
+eureka:
+  client:
+    service-url:
+      defaultZone: http://eurekaService21000:21000/eureka/,http://eurekaService21001:21001/eureka/,http://eurekaService21002:21002/eureka/
+  instance:
+    prefer-ip-address: true
+    instance-id: ${spring.cloud.client.ip-address}:${server.port}
+    lease-renewal-interval-in-seconds: 5
+    lease-expiration-duration-in-seconds: 15
+management:
+  endpoints:
+    web:
+      exposure:
+        include: bus-refresh,health,info,refresh,busrefresh

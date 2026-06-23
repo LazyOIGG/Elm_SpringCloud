@@ -1,0 +1,15 @@
+server:
+  port: 21001
+spring:
+  application:
+    name: eureka-service
+eureka:
+  instance:
+    hostname: eurekaService21001
+  client:
+    register-with-eureka: false
+    fetch-registry: true
+    service-url:
+      defaultZone: http://eurekaService21000:21000/eureka/,http://eurekaService21002:21002/eureka/
+  server:
+    enable-self-preservation: false

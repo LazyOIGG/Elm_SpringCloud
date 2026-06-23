@@ -13,17 +13,32 @@
 
     <modules>
         <module>Elm_Common</module>
-        <module>Service_Business_15001</module>
-        <module>Service_Cart_15002</module>
-        <module>Service_Order_15003</module>
-        <module>Service_User_15004</module>
-        <module>Gateway_13000</module>
-        <module>Eureka_19000</module>
-        <module>Eureka_19001</module>
-        <module>Eureka_19002</module>
-        <module>Config_17000</module>
-        <module>Config_17001</module>
-        <module>Config_17002</module>
+        <!-- 商家服务集群 -->
+        <module>Service_Business_11000</module>
+        <module>Service_Business_11001</module>
+        <module>Service_Business_11002</module>
+        <!-- 购物车服务集群 -->
+        <module>Service_Cart_12000</module>
+        <module>Service_Cart_12001</module>
+        <module>Service_Cart_12002</module>
+        <!-- 订单服务集群 -->
+        <module>Service_Order_13000</module>
+        <module>Service_Order_13001</module>
+        <module>Service_Order_13002</module>
+        <!-- 用户服务集群 -->
+        <module>Service_User_14000</module>
+        <module>Service_User_14001</module>
+        <module>Service_User_14002</module>
+        <!-- 网关 -->
+        <module>Gateway_9000</module>
+        <!-- Eureka 注册中心集群 -->
+        <module>Eureka_21000</module>
+        <module>Eureka_21001</module>
+        <module>Eureka_21002</module>
+        <!-- Config 配置中心集群 -->
+        <module>Config_20000</module>
+        <module>Config_20001</module>
+        <module>Config_20002</module>
     </modules>
 
     <properties>
