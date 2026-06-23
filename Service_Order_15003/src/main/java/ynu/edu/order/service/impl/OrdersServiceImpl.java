@@ -4,12 +4,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
 import ynu.edu.dto.ApiResponse;
 import ynu.edu.entity.Business;
 import ynu.edu.entity.Food;
 import ynu.edu.entity.OrderDetail;
 import ynu.edu.entity.Orders;
+import ynu.edu.order.feign.BusinessServiceClient;
 import ynu.edu.order.repository.OrderDetailRepository;
 import ynu.edu.order.repository.OrdersRepository;
 import ynu.edu.order.service.IOrdersService;
@@ -26,7 +26,7 @@ public class OrdersServiceImpl implements IOrdersService {
 
     private final OrdersRepository ordersRepository;
     private final OrderDetailRepository orderDetailRepository;
-    private final RestTemplate restTemplate;
+    private final BusinessServiceClient businessServiceClient;
 
     @Override
     public int createOrders(Orders orders) {
@@ -136,12 +136,9 @@ public class OrdersServiceImpl implements IOrdersService {
      */
     private void fillBusinessInfo(Orders order) {
         try {
-            // 通过商家服务获取商家信息
-            String url = "http://SERVICE-BUSINESS/BusinessController/getBusinessById";
-            ApiResponse<Business> response = restTemplate.postForObject(url, order.getBusinessId(), ApiResponse.class);
+            ApiResponse<Object> response = businessServiceClient.getBusinessById(order.getBusinessId());
             if (response != null && response.getCode() == 0 && response.getData() != null) {
                 Business business = new Business();
-                // 手动映射字段（因为 RestTemplate 返回的是 LinkedHashMap）
                 java.util.Map<String, Object> data = (java.util.Map<String, Object>) response.getData();
                 business.setBusinessId((Integer) data.get("businessId"));
                 business.setBusinessName((String) data.get("businessName"));
@@ -157,8 +154,7 @@ public class OrdersServiceImpl implements IOrdersService {
                 order.setBusiness(business);
             }
         } catch (Exception e) {
-            log.error("获取商家信息失败: businessId={}", order.getBusinessId());
-            // 设置默认商家信息
+            log.error("获取商家信息失败: businessId={}", order.getBusinessId(), e);
             Business business = new Business();
             business.setBusinessId(order.getBusinessId());
             business.setBusinessName("商家#" + order.getBusinessId());
@@ -176,12 +172,9 @@ public class OrdersServiceImpl implements IOrdersService {
      */
     private void fillFoodInfo(OrderDetail detail) {
         try {
-            // 通过商家服务获取食品信息
-            String url = "http://SERVICE-BUSINESS/FoodController/getFoodById";
-            ApiResponse<Food> response = restTemplate.postForObject(url, detail.getFoodId(), ApiResponse.class);
+            ApiResponse<Object> response = businessServiceClient.getFoodById(detail.getFoodId());
             if (response != null && response.getCode() == 0 && response.getData() != null) {
                 Food food = new Food();
-                // 手动映射字段
                 java.util.Map<String, Object> data = (java.util.Map<String, Object>) response.getData();
                 food.setFoodId((Integer) data.get("foodId"));
                 food.setFoodName((String) data.get("foodName"));
@@ -194,8 +187,7 @@ public class OrdersServiceImpl implements IOrdersService {
                 detail.setFood(food);
             }
         } catch (Exception e) {
-            log.error("获取食品信息失败: foodId={}", detail.getFoodId());
-            // 设置默认食品信息
+            log.error("获取食品信息失败: foodId={}", detail.getFoodId(), e);
             Food food = new Food();
             food.setFoodId(detail.getFoodId());
             food.setFoodName("食品#" + detail.getFoodId());
