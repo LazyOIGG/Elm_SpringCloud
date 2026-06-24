@@ -6,8 +6,6 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ynu.edu.dto.ApiResponse;
 import ynu.edu.order.service.IOrdersService;
@@ -36,10 +34,9 @@ public class OrdersController {
         }
     }
 
-    public ResponseEntity<ApiResponse<Integer>> createOrdersDown(Orders orders, Throwable t) {
+    public ApiResponse<Integer> createOrdersDown(Orders orders, Throwable t) {
         log.warn("创建订单触发舱壁降级: {}", t.getMessage());
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(ApiResponse.error("服务繁忙，请稍后重试"));
+        return ApiResponse.error("服务繁忙，请稍后重试");
     }
 
     @PostMapping("/createBatchOrders")
@@ -54,10 +51,9 @@ public class OrdersController {
         }
     }
 
-    public ResponseEntity<ApiResponse<List<Integer>>> createBatchOrdersDown(List<Orders> ordersList, Throwable t) {
+    public ApiResponse<List<Integer>> createBatchOrdersDown(List<Orders> ordersList, Throwable t) {
         log.warn("批量创建订单触发舱壁降级: {}", t.getMessage());
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(ApiResponse.error("服务繁忙，请稍后重试"));
+        return ApiResponse.error("服务繁忙，请稍后重试");
     }
 
     @PostMapping("/getOrdersById")
@@ -67,10 +63,9 @@ public class OrdersController {
         return ApiResponse.success(ordersService.getOrdersWithDetails(orderId));
     }
 
-    public ResponseEntity<ApiResponse<Orders>> getOrdersByIdDown(Integer orderId, Throwable t) {
+    public ApiResponse<Orders> getOrdersByIdDown(Integer orderId, Throwable t) {
         log.warn("查询订单详情触发限流降级: {}", t.getMessage());
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                .body(ApiResponse.error("请求过于频繁，请稍后重试"));
+        return ApiResponse.error("请求过于频繁，请稍后重试");
     }
 
     @PostMapping("/getOrdersByIdSimple")
@@ -86,10 +81,9 @@ public class OrdersController {
         return ApiResponse.success(ordersService.listOrdersByUserId(userId));
     }
 
-    public ResponseEntity<ApiResponse<List<Orders>>> listOrdersByUserIdDown(String userId, Throwable t) {
+    public ApiResponse<List<Orders>> listOrdersByUserIdDown(String userId, Throwable t) {
         log.warn("查询用户订单触发舱壁降级: {}", t.getMessage());
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
-                .body(ApiResponse.error("服务繁忙，请稍后重试"));
+        return ApiResponse.error("服务繁忙，请稍后重试");
     }
 
     @PostMapping("/findOrdersByUserAndState")
@@ -116,9 +110,8 @@ public class OrdersController {
         return ApiResponse.error("支付失败");
     }
 
-    public ResponseEntity<ApiResponse<String>> payOrdersDown(Integer orderId, Throwable t) {
+    public ApiResponse<String> payOrdersDown(Integer orderId, Throwable t) {
         log.warn("支付订单触发限流降级: {}", t.getMessage());
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                .body(ApiResponse.error("请求过于频繁，请稍后重试"));
+        return ApiResponse.error("请求过于频繁，请稍后重试");
     }
 }
