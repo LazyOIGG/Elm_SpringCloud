@@ -46,11 +46,8 @@ public class RateLimiterGatewayFilter implements GlobalFilter, Ordered {
         AtomicInteger count = requestCountMap.computeIfAbsent(key, k -> new AtomicInteger(0));
         int currentCount = count.incrementAndGet();
 
-        log.info("[限流器] IP={}, 窗口={}, key={}, 当前计数={}, 阈值={}",
-                clientIp, windowSlot, key, currentCount, MAX_REQUESTS);
-
         if (currentCount > MAX_REQUESTS) {
-            log.warn("[限流器] IP {} 被限流! 计数 {} 超过阈值 {}", clientIp, currentCount, MAX_REQUESTS);
+            log.warn("IP {} 请求过于频繁，已被限流", clientIp);
             return tooManyRequestsResponse(exchange.getResponse());
         }
 
