@@ -167,13 +167,13 @@
           </collectionProp>
         </HeaderManager>
         <hashTree/>
-        <SyncTimer guiclass="TestBeanGUI" testclass="SyncTimer" testname="同步定时器-30线程集合点">
+        <SyncTimer guiclass="TestBeanGUI" testclass="SyncTimer" testname="同步定时器-30线程集合点" enabled="true">
           <intProp name="groupSize">200</intProp>
           <longProp name="timeoutInMs">15000</longProp>
         </SyncTimer>
         <hashTree/>
-        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="查询购物车-测试Cart限流(20次/2秒)">
-          <stringProp name="HTTPSampler.path">/CartController/listCart</stringProp>
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="添加购物车-测试Cart限流(20次/2秒)" enabled="true">
+          <stringProp name="HTTPSampler.path">/CartController/saveCart</stringProp>
           <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
           <stringProp name="HTTPSampler.method">POST</stringProp>
           <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
@@ -182,7 +182,7 @@
             <collectionProp name="Arguments.arguments">
               <elementProp name="" elementType="HTTPArgument">
                 <boolProp name="HTTPArgument.always_encode">false</boolProp>
-                <stringProp name="Argument.value">{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}</stringProp>
+                <stringProp name="Argument.value">{{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;userId{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;u001{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;,{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;businessId{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:1,{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;foodId{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:1,{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;quantity{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:1}</stringProp>
                 <stringProp name="Argument.metadata">=</stringProp>
               </elementProp>
             </collectionProp>
@@ -226,7 +226,7 @@
           <stringProp name="filename"></stringProp>
         </ResultCollector>
         <hashTree/>
-        <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="聚合报告-限流">
+        <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="聚合报告-限流" enabled="true">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
             <name>saveConfig</name>
@@ -624,7 +624,7 @@
         </HTTPSamplerProxy>
         <hashTree/>
         <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="查询购物车" enabled="true">
-          <stringProp name="HTTPSampler.path">/CartController/listCart</stringProp>
+          <stringProp name="HTTPSampler.path">/CartController/saveCart</stringProp>
           <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
           <stringProp name="HTTPSampler.method">POST</stringProp>
           <boolProp name="HTTPSampler.use_keepalive">true</boolProp>
@@ -633,7 +633,7 @@
             <collectionProp name="Arguments.arguments">
               <elementProp name="" elementType="HTTPArgument">
                 <boolProp name="HTTPArgument.always_encode">false</boolProp>
-                <stringProp name="Argument.value">{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}</stringProp>
+                <stringProp name="Argument.value">{{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;userId{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;u001{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;,{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;businessId{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:1,{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;foodId{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:1,{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;quantity{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:1}</stringProp>
                 <stringProp name="Argument.metadata">=</stringProp>
               </elementProp>
             </collectionProp>
