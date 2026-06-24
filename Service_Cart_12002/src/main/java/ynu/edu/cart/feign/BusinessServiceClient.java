@@ -4,7 +4,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 
-@FeignClient(name = "service-business", contextId = "cartBusinessClient")
+@FeignClient(name = "service-business", contextId = "cartBusinessClient", fallbackFactory = BusinessServiceClientFallback.class)
 public interface BusinessServiceClient {
 
     @PostMapping("/BusinessController/getBusinessById")

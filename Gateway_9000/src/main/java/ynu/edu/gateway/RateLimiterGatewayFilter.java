@@ -1,15 +1,22 @@
 package ynu.edu.gateway;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -18,8 +25,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class RateLimiterGatewayFilter implements GlobalFilter, Ordered {
 
     private final ConcurrentHashMap<String, AtomicInteger> requestCountMap = new ConcurrentHashMap<>();
-    private static final int MAX_REQUESTS = 20;
-    private static final long TIME_WINDOW = 2000; // 2秒
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    /** 每个时间窗口最大请求数 */
+    private static final int MAX_REQUESTS = 10;
+    /** 时间窗口大小（毫秒） */
+    private static final long TIME_WINDOW = 1000; // 1秒
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -32,20 +43,41 @@ public class RateLimiterGatewayFilter implements GlobalFilter, Ordered {
         AtomicInteger count = requestCountMap.computeIfAbsent(key, k -> new AtomicInteger(0));
 
         if (count.incrementAndGet() > MAX_REQUESTS) {
-            log.warn("IP {} 请求过于频繁，已被限流", clientIp);
-            ServerHttpResponse response = exchange.getResponse();
-            response.setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
-            return response.setComplete();
+            log.warn("IP {} 请求过于频繁，已被限流 (当前窗口 {} 次请求)", clientIp, count.get());
+            return tooManyRequestsResponse(exchange.getResponse());
         }
 
-        // 清理过期的计数器
+        // 清理过期的计数器（保留 2 个窗口前的记录用于调试）
         requestCountMap.entrySet().removeIf(entry -> {
             String[] parts = entry.getKey().split("_");
             long keyTime = Long.parseLong(parts[parts.length - 1]);
-            return currentTime - keyTime > TIME_WINDOW * 2;
+            return currentTime - keyTime > TIME_WINDOW * 3;
         });
 
         return chain.filter(exchange);
+    }
+
+    /**
+     * 返回 429 请求过多响应
+     */
+    private Mono<Void> tooManyRequestsResponse(ServerHttpResponse response) {
+        response.setStatusCode(HttpStatus.TOO_MANY_REQUESTS);
+        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("code", -1);
+        result.put("msg", "请求过于频繁，请稍后再试");
+        result.put("data", null);
+
+        try {
+            byte[] bytes = objectMapper.writeValueAsBytes(result);
+            DataBuffer buffer = response.bufferFactory().wrap(bytes);
+            return response.writeWith(Mono.just(buffer));
+        } catch (JsonProcessingException e) {
+            byte[] bytes = "{\"code\":-1,\"msg\":\"请求过于频繁，请稍后再试\"}".getBytes(StandardCharsets.UTF_8);
+            DataBuffer buffer = response.bufferFactory().wrap(bytes);
+            return response.writeWith(Mono.just(buffer));
+        }
     }
 
     @Override

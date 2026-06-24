@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import ynu.edu.dto.ApiResponse;
 
-@FeignClient(name = "service-business", contextId = "orderBusinessClient")
+@FeignClient(name = "service-business", contextId = "orderBusinessClient", fallbackFactory = BusinessServiceClientFallback.class)
 public interface BusinessServiceClient {
 
     @PostMapping("/BusinessController/getBusinessById")

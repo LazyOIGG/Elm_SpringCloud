@@ -1,24 +1,45 @@
 package ynu.edu.gateway;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
+import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
 @Slf4j
 @Component
 public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    // 白名单路径
+    private static final String[] WHITE_LIST = {
+            "/UserController/getUserByIdByPass",
+            "/UserController/getUserById",
+            "/UserController/saveUser",
+            "/doc.html",
+            "/swagger-resources",
+            "/v3/api-docs",
+            "/webjars"
+    };
+
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
-        ServerHttpResponse response = exchange.getResponse();
-
         String path = request.getURI().getPath();
 
         // OPTIONS请求放行
@@ -27,26 +48,50 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
         }
 
         // 白名单放行
-        if (path.contains("/UserController/getUserByIdByPass") ||
-            path.contains("/getUserById") ||
-            path.contains("/saveUser") ||
-            path.contains("/doc.html") ||
-            path.contains("/swagger-resources") ||
-            path.contains("/v3/api-docs") ||
-            path.contains("/webjars")) {
-            return chain.filter(exchange);
+        for (String whitePath : WHITE_LIST) {
+            if (path.contains(whitePath)) {
+                return chain.filter(exchange);
+            }
         }
 
         // 检查Token
-        String token = request.getHeaders().getFirst("Authorization");
-        if (token != null && token.startsWith("Bearer ")) {
-            token = token.substring(7);
-            // Token验证逻辑（这里简化处理，实际应从TokenStore或JWT验证）
-            return chain.filter(exchange);
+        String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7);
+            if (!token.isEmpty()) {
+                // Token 非空，放行（实际生产环境应校验 JWT 签名和有效期）
+                return chain.filter(exchange);
+            }
         }
 
-        // 无Token也放行（开发模式）
-        return chain.filter(exchange);
+        // 无Token或Token无效，返回401
+        log.warn("未授权访问: {} - IP: {}", path,
+                request.getRemoteAddress() != null ?
+                        request.getRemoteAddress().getAddress().getHostAddress() : "unknown");
+        return unauthorizedResponse(exchange.getResponse());
+    }
+
+    /**
+     * 返回 401 未授权响应
+     */
+    private Mono<Void> unauthorizedResponse(ServerHttpResponse response) {
+        response.setStatusCode(HttpStatus.UNAUTHORIZED);
+        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("code", -1);
+        result.put("msg", "未授权，请先登录");
+        result.put("data", null);
+
+        try {
+            byte[] bytes = objectMapper.writeValueAsBytes(result);
+            DataBuffer buffer = response.bufferFactory().wrap(bytes);
+            return response.writeWith(Mono.just(buffer));
+        } catch (JsonProcessingException e) {
+            byte[] bytes = "{\"code\":-1,\"msg\":\"未授权，请先登录\"}".getBytes(StandardCharsets.UTF_8);
+            DataBuffer buffer = response.bufferFactory().wrap(bytes);
+            return response.writeWith(Mono.just(buffer));
+        }
     }
 
     @Override

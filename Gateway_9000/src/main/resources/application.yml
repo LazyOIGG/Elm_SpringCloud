@@ -14,24 +14,40 @@ spring:
                 - Path=/UserController/**, /DeliveryAddressController/**
               filters:
                 - StripPrefix=0
+                - name: CircuitBreaker
+                  args:
+                    name: userServiceCircuitBreaker
+                    fallbackUri: forward:/fallback
             - id: business-service-route
               uri: lb://service-business
               predicates:
                 - Path=/BusinessController/**, /FoodController/**
               filters:
                 - StripPrefix=0
+                - name: CircuitBreaker
+                  args:
+                    name: businessServiceCircuitBreaker
+                    fallbackUri: forward:/fallback
             - id: cart-service-route
               uri: lb://service-cart
               predicates:
                 - Path=/CartController/**
               filters:
                 - StripPrefix=0
+                - name: CircuitBreaker
+                  args:
+                    name: cartServiceCircuitBreaker
+                    fallbackUri: forward:/fallback
             - id: order-service-route
               uri: lb://service-order
               predicates:
                 - Path=/OrdersController/**
               filters:
                 - StripPrefix=0
+                - name: CircuitBreaker
+                  args:
+                    name: orderServiceCircuitBreaker
+                    fallbackUri: forward:/fallback
           default-filters:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
           globalcors:
@@ -41,6 +57,30 @@ spring:
                 allowedMethods: "*"
                 allowedHeaders: "*"
                 allowCredentials: true
+
+# Resilience4j 熔断器配置
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 5s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+    instances:
+      userServiceCircuitBreaker:
+        base-config: default
+      businessServiceCircuitBreaker:
+        base-config: default
+      cartServiceCircuitBreaker:
+        base-config: default
+      orderServiceCircuitBreaker:
+        base-config: default
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 3s
 
 eureka:
   client:
