@@ -34,20 +34,27 @@ public class RateLimiterGatewayFilter implements GlobalFilter, Ordered {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
-        String clientIp = exchange.getRequest().getRemoteAddress() != null ?
-                exchange.getRequest().getRemoteAddress().getAddress().getHostAddress() : "unknown";
+        String clientIp = "unknown";
+        if (exchange.getRequest().getRemoteAddress() != null) {
+            clientIp = exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
+        }
 
         long currentTime = System.currentTimeMillis();
-        String key = clientIp + "_" + (currentTime / TIME_WINDOW);
+        long windowSlot = currentTime / TIME_WINDOW;
+        String key = clientIp + "_" + windowSlot;
 
         AtomicInteger count = requestCountMap.computeIfAbsent(key, k -> new AtomicInteger(0));
+        int currentCount = count.incrementAndGet();
 
-        if (count.incrementAndGet() > MAX_REQUESTS) {
-            log.warn("IP {} 请求过于频繁，已被限流 (当前窗口 {} 次请求)", clientIp, count.get());
+        log.info("[限流器] IP={}, 窗口={}, key={}, 当前计数={}, 阈值={}",
+                clientIp, windowSlot, key, currentCount, MAX_REQUESTS);
+
+        if (currentCount > MAX_REQUESTS) {
+            log.warn("[限流器] IP {} 被限流! 计数 {} 超过阈值 {}", clientIp, currentCount, MAX_REQUESTS);
             return tooManyRequestsResponse(exchange.getResponse());
         }
 
-        // 清理过期的计数器（保留 2 个窗口前的记录用于调试）
+        // 清理过期的计数器
         requestCountMap.entrySet().removeIf(entry -> {
             String[] parts = entry.getKey().split("_");
             long keyTime = Long.parseLong(parts[parts.length - 1]);
