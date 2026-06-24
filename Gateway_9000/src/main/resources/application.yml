@@ -64,12 +64,12 @@ resilience4j:
     configs:
       default:
         sliding-window-type: COUNT_BASED
-        sliding-window-size: 20
-        failure-rate-threshold: 60
-        wait-duration-in-open-state: 10s
-        permitted-number-of-calls-in-half-open-state: 5
+        sliding-window-size: 50
+        failure-rate-threshold: 80
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 10
         automatic-transition-from-open-to-half-open-enabled: true
-        minimum-number-of-calls: 5
+        minimum-number-of-calls: 10
         record-exceptions:
           - java.io.IOException
           - java.util.concurrent.TimeoutException
