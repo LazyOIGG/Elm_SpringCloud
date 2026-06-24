@@ -30,7 +30,7 @@ public class RateLimiterGatewayFilter implements GlobalFilter, Ordered {
     /** 每个时间窗口最大请求数 */
     private static final int MAX_REQUESTS = 10;
     /** 时间窗口大小（毫秒） */
-    private static final long TIME_WINDOW = 1000; // 1秒
+    private static final long TIME_WINDOW = 2000; // 2秒
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
