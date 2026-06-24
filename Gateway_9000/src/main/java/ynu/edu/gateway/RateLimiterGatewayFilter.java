@@ -28,9 +28,9 @@ public class RateLimiterGatewayFilter implements GlobalFilter, Ordered {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     /** 每个时间窗口最大请求数 */
-    private static final int MAX_REQUESTS = 10;
+    private static final int MAX_REQUESTS = 5;
     /** 时间窗口大小（毫秒） */
-    private static final long TIME_WINDOW = 2000; // 2秒
+    private static final long TIME_WINDOW = 5000; // 5秒
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
