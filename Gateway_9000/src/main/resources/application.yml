@@ -18,6 +18,10 @@ spring:
                   args:
                     name: userServiceCircuitBreaker
                     fallbackUri: forward:/fallback
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@gatewayRateLimiter}"
+                    key-resolver: "#{@ipKeyResolver}"
             - id: business-service-route
               uri: lb://service-business
               predicates:
@@ -28,6 +32,10 @@ spring:
                   args:
                     name: businessServiceCircuitBreaker
                     fallbackUri: forward:/fallback
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@gatewayRateLimiter}"
+                    key-resolver: "#{@ipKeyResolver}"
             - id: cart-service-route
               uri: lb://service-cart
               predicates:
@@ -38,6 +46,10 @@ spring:
                   args:
                     name: cartServiceCircuitBreaker
                     fallbackUri: forward:/fallback
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@gatewayRateLimiter}"
+                    key-resolver: "#{@ipKeyResolver}"
             - id: order-service-route
               uri: lb://service-order
               predicates:
@@ -48,6 +60,10 @@ spring:
                   args:
                     name: orderServiceCircuitBreaker
                     fallbackUri: forward:/fallback
+                - name: RequestRateLimiter
+                  args:
+                    rate-limiter: "#{@gatewayRateLimiter}"
+                    key-resolver: "#{@ipKeyResolver}"
           default-filters:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_UNIQUE
           globalcors:
@@ -84,6 +100,15 @@ resilience4j:
       cartServiceCircuitBreaker:
         base-config: default
       orderServiceCircuitBreaker:
+        base-config: default
+  ratelimiter:
+    configs:
+      default:
+        limit-for-period: 10
+        limit-refresh-period: 2s
+        timeout-duration: 0s
+    instances:
+      gatewayRateLimiter:
         base-config: default
   timelimiter:
     configs:

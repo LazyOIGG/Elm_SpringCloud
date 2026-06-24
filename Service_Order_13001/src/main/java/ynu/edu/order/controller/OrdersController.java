@@ -1,8 +1,11 @@
 package ynu.edu.order.controller;
 
+import io.github.resilience4j.bulkhead.annotation.Bulkhead;
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 import ynu.edu.dto.ApiResponse;
 import ynu.edu.order.service.IOrdersService;
@@ -10,6 +13,7 @@ import ynu.edu.entity.Orders;
 
 import java.util.List;
 
+@Slf4j
 @RestController
 @RequestMapping("/OrdersController")
 @RequiredArgsConstructor
@@ -20,6 +24,7 @@ public class OrdersController {
 
     @PostMapping("/createOrders")
     @Operation(summary = "创建订单")
+    @Bulkhead(name = "bulkheadA", fallbackMethod = "createOrdersDown")
     public ApiResponse<Integer> createOrders(@RequestBody Orders orders) {
         try {
             int orderId = ordersService.createOrders(orders);
@@ -29,8 +34,14 @@ public class OrdersController {
         }
     }
 
+    public ApiResponse<Integer> createOrdersDown(Orders orders, Throwable t) {
+        log.warn("创建订单触发舱壁降级: {}", t.getMessage());
+        return ApiResponse.error("服务繁忙，请稍后重试");
+    }
+
     @PostMapping("/createBatchOrders")
     @Operation(summary = "批量创建订单")
+    @Bulkhead(name = "bulkheadA", fallbackMethod = "createBatchOrdersDown")
     public ApiResponse<List<Integer>> createBatchOrders(@RequestBody List<Orders> ordersList) {
         try {
             List<Integer> orderIds = ordersService.createBatchOrders(ordersList);
@@ -40,10 +51,21 @@ public class OrdersController {
         }
     }
 
+    public ApiResponse<List<Integer>> createBatchOrdersDown(List<Orders> ordersList, Throwable t) {
+        log.warn("批量创建订单触发舱壁降级: {}", t.getMessage());
+        return ApiResponse.error("服务繁忙，请稍后重试");
+    }
+
     @PostMapping("/getOrdersById")
     @Operation(summary = "订单详情（含明细）")
+    @RateLimiter(name = "rateLimiterA", fallbackMethod = "getOrdersByIdDown")
     public ApiResponse<Orders> getOrdersById(@RequestBody Integer orderId) {
         return ApiResponse.success(ordersService.getOrdersWithDetails(orderId));
+    }
+
+    public ApiResponse<Orders> getOrdersByIdDown(Integer orderId, Throwable t) {
+        log.warn("查询订单详情触发限流降级: {}", t.getMessage());
+        return ApiResponse.error("请求过于频繁，请稍后重试");
     }
 
     @PostMapping("/getOrdersByIdSimple")
@@ -54,8 +76,14 @@ public class OrdersController {
 
     @PostMapping("/listOrdersByUserId")
     @Operation(summary = "用户订单列表")
+    @Bulkhead(name = "bulkheadA", fallbackMethod = "listOrdersByUserIdDown")
     public ApiResponse<List<Orders>> listOrdersByUserId(@RequestBody String userId) {
         return ApiResponse.success(ordersService.listOrdersByUserId(userId));
+    }
+
+    public ApiResponse<List<Orders>> listOrdersByUserIdDown(String userId, Throwable t) {
+        log.warn("查询用户订单触发舱壁降级: {}", t.getMessage());
+        return ApiResponse.error("服务繁忙，请稍后重试");
     }
 
     @PostMapping("/findOrdersByUserAndState")
@@ -73,11 +101,17 @@ public class OrdersController {
 
     @PostMapping("/payOrders")
     @Operation(summary = "支付订单")
+    @RateLimiter(name = "rateLimiterA", fallbackMethod = "payOrdersDown")
     public ApiResponse<String> payOrders(@RequestBody Integer orderId) {
         boolean success = ordersService.payOrders(orderId);
         if (success) {
             return ApiResponse.success("支付成功", null);
         }
         return ApiResponse.error("支付失败");
+    }
+
+    public ApiResponse<String> payOrdersDown(Integer orderId, Throwable t) {
+        log.warn("支付订单触发限流降级: {}", t.getMessage());
+        return ApiResponse.error("请求过于频繁，请稍后重试");
     }
 }
