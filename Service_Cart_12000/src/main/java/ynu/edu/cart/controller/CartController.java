@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ynu.edu.cart.service.ICartService;
 import ynu.edu.entity.Cart;
@@ -29,9 +31,10 @@ public class CartController {
         return ApiResponse.success(cartService.listCart(cart.getUserId(), cart.getBusinessId()));
     }
 
-    public ApiResponse<List<Cart>> listCartDown(Cart cart, Throwable t) {
+    public ResponseEntity<ApiResponse<List<Cart>>> listCartDown(Cart cart, Throwable t) {
         log.warn("查询购物车触发舱壁降级: {}", t.getMessage());
-        return ApiResponse.error("服务繁忙，请稍后重试");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ApiResponse.error("服务繁忙，请稍后重试"));
     }
 
     @PostMapping("/saveCart")
@@ -46,9 +49,10 @@ public class CartController {
         }
     }
 
-    public ApiResponse<String> saveCartDown(Cart cart, Throwable t) {
+    public ResponseEntity<ApiResponse<String>> saveCartDown(Cart cart, Throwable t) {
         log.warn("添加购物车触发限流降级: {}", t.getMessage());
-        return ApiResponse.error("请求过于频繁，请稍后重试");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(ApiResponse.error("请求过于频繁，请稍后重试"));
     }
 
     @PutMapping("/updateCart")

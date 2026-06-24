@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ynu.edu.business.service.IBusinessService;
 import ynu.edu.entity.Business;
@@ -29,9 +31,10 @@ public class BusinessController {
         return ApiResponse.success(businessService.listBusinessByOrderTypeId(orderTypeId));
     }
 
-    public ApiResponse<List<Business>> listBusinessByOrderTypeIdDown(Integer orderTypeId, Throwable t) {
+    public ResponseEntity<ApiResponse<List<Business>>> listBusinessByOrderTypeIdDown(Integer orderTypeId, Throwable t) {
         log.warn("按分类查商家触发限流降级: {}", t.getMessage());
-        return ApiResponse.error("请求过于频繁，请稍后重试");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(ApiResponse.error("请求过于频繁，请稍后重试"));
     }
 
     @PostMapping("/getBusinessById")
@@ -47,8 +50,9 @@ public class BusinessController {
         return ApiResponse.success(businessService.listAllBusiness());
     }
 
-    public ApiResponse<List<Business>> listAllBusinessDown(Throwable t) {
+    public ResponseEntity<ApiResponse<List<Business>>> listAllBusinessDown(Throwable t) {
         log.warn("查所有商家触发舱壁降级: {}", t.getMessage());
-        return ApiResponse.error("服务繁忙，请稍后重试");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ApiResponse.error("服务繁忙，请稍后重试"));
     }
 }

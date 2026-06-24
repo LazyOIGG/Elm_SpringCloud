@@ -6,6 +6,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import ynu.edu.dto.ApiResponse;
 import ynu.edu.dto.UserDTO;
@@ -40,9 +42,10 @@ public class UserController {
         return ApiResponse.error("用户不存在或密码错误");
     }
 
-    public ApiResponse<UserDTO> getUserByIdByPassDown(User user, Throwable t) {
+    public ResponseEntity<ApiResponse<UserDTO>> getUserByIdByPassDown(User user, Throwable t) {
         log.warn("用户登录触发舱壁降级: {}", t.getMessage());
-        return ApiResponse.error("服务繁忙，请稍后重试");
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(ApiResponse.error("服务繁忙，请稍后重试"));
     }
 
     @PostMapping("/getUserById")
@@ -64,8 +67,9 @@ public class UserController {
         }
     }
 
-    public ApiResponse<String> saveUserDown(User user, Throwable t) {
+    public ResponseEntity<ApiResponse<String>> saveUserDown(User user, Throwable t) {
         log.warn("用户注册触发限流降级: {}", t.getMessage());
-        return ApiResponse.error("请求过于频繁，请稍后重试");
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(ApiResponse.error("请求过于频繁，请稍后重试"));
     }
 }
