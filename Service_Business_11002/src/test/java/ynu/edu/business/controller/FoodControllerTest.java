@@ -100,4 +100,35 @@ class FoodControllerTest {
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.length()").value(0));
     }
+
+    // ========== /getFoodById 按ID查食品 ==========
+
+    @Test
+    @DisplayName("按ID查食品 - 找到")
+    void getFoodById_found() throws Exception {
+        when(foodService.getFoodById(1)).thenReturn(sampleFood());
+
+        mockMvc.perform(post("/FoodController/getFoodById")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.foodId").value(1))
+                .andExpect(jsonPath("$.data.foodName").value("香辣鸡腿堡"))
+                .andExpect(jsonPath("$.data.foodPrice").value(18.00))
+                .andExpect(jsonPath("$.data.businessId").value(1));
+    }
+
+    @Test
+    @DisplayName("按ID查食品 - 未找到返回null")
+    void getFoodById_notFound() throws Exception {
+        when(foodService.getFoodById(999)).thenReturn(null);
+
+        mockMvc.perform(post("/FoodController/getFoodById")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data").doesNotExist());
+    }
 }

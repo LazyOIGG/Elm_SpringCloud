@@ -116,6 +116,45 @@ class OrdersControllerTest {
                 .andExpect(jsonPath("$.msg").value(org.hamcrest.Matchers.containsString("订单创建失败")));
     }
 
+    // ========== /createBatchOrders 批量创建订单 ==========
+
+    @Test
+    @DisplayName("批量创建订单成功")
+    void createBatchOrders_success() throws Exception {
+        Orders order1 = Orders.builder().userId("u001").businessId(1).build();
+        Orders order2 = Orders.builder().userId("u001").businessId(2).build();
+        List<Orders> ordersList = Arrays.asList(order1, order2);
+
+        when(ordersService.createBatchOrders(anyList())).thenReturn(Arrays.asList(1, 2));
+
+        mockMvc.perform(post("/OrdersController/createBatchOrders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(ordersList)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0]").value(1))
+                .andExpect(jsonPath("$.data[1]").value(2))
+                .andExpect(jsonPath("$.msg").value("批量创建订单成功"));
+    }
+
+    @Test
+    @DisplayName("批量创建订单失败 - 服务异常")
+    void createBatchOrders_fail() throws Exception {
+        when(ordersService.createBatchOrders(anyList()))
+                .thenThrow(new RuntimeException("批量创建失败"));
+
+        List<Orders> ordersList = Arrays.asList(
+                Orders.builder().userId("u001").businessId(1).build());
+
+        mockMvc.perform(post("/OrdersController/createBatchOrders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(ordersList)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(-1))
+                .andExpect(jsonPath("$.msg").value(org.hamcrest.Matchers.containsString("批量创建订单失败")));
+    }
+
     // ========== /getOrdersById 订单详情（含明细） ==========
 
     @Test

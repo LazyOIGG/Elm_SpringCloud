@@ -17,8 +17,8 @@ import ynu.edu.entity.Cart;
 import java.util.Arrays;
 import java.util.Collections;
 
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -183,5 +183,36 @@ class CartControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(-1))
                 .andExpect(jsonPath("$.msg").value(org.hamcrest.Matchers.containsString("删除失败")));
+    }
+
+    // ========== /clearCart 清空购物车 ==========
+
+    @Test
+    @DisplayName("清空购物车成功")
+    void clearCart_success() throws Exception {
+        Cart request = Cart.builder().userId("u001").businessId(1).build();
+
+        mockMvc.perform(post("/CartController/clearCart")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.msg").value("清空成功"));
+    }
+
+    @Test
+    @DisplayName("清空购物车失败 - 服务异常")
+    void clearCart_fail() throws Exception {
+        doThrow(new RuntimeException("清空失败"))
+                .when(cartService).clearCart(anyString(), anyInt());
+
+        Cart request = Cart.builder().userId("u001").businessId(1).build();
+
+        mockMvc.perform(post("/CartController/clearCart")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(-1))
+                .andExpect(jsonPath("$.msg").value(org.hamcrest.Matchers.containsString("清空失败")));
     }
 }
