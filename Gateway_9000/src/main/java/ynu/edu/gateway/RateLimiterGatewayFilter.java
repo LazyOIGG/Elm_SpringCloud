@@ -18,19 +18,29 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicInteger;
 
+/**
+ * IP 限流器 - 令牌桶算法
+ *
+ * 原理：
+ * - 每个 IP 有一个令牌桶，桶容量为 BURST_SIZE
+ * - 令牌以 REFILL_RATE 的速率持续补充
+ * - 每个请求消耗一个令牌
+ * - 令牌不足时返回 429
+ *
+ * 优点：无论请求是同时到达还是分批到达，都能精确限流
+ */
 @Slf4j
 @Component
 public class RateLimiterGatewayFilter implements GlobalFilter, Ordered {
 
-    private final ConcurrentHashMap<String, AtomicInteger> requestCountMap = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, TokenBucket> bucketMap = new ConcurrentHashMap<>();
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    /** 每个时间窗口最大请求数 */
-    private static final int MAX_REQUESTS = 10;
-    /** 时间窗口大小（毫秒） */
-    private static final long TIME_WINDOW = 2000; // 2秒
+    /** 桶容量（突发上限） */
+    private static final int BURST_SIZE = 10;
+    /** 令牌补充速率（个/秒） */
+    private static final double REFILL_RATE = 5.0;
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -39,26 +49,48 @@ public class RateLimiterGatewayFilter implements GlobalFilter, Ordered {
             clientIp = exchange.getRequest().getRemoteAddress().getAddress().getHostAddress();
         }
 
-        long currentTime = System.currentTimeMillis();
-        long windowSlot = currentTime / TIME_WINDOW;
-        String key = clientIp + "_" + windowSlot;
+        TokenBucket bucket = bucketMap.computeIfAbsent(clientIp, k -> new TokenBucket(BURST_SIZE, REFILL_RATE));
 
-        AtomicInteger count = requestCountMap.computeIfAbsent(key, k -> new AtomicInteger(0));
-        int currentCount = count.incrementAndGet();
-
-        if (currentCount > MAX_REQUESTS) {
+        if (!bucket.tryConsume()) {
             log.warn("IP {} 请求过于频繁，已被限流", clientIp);
             return tooManyRequestsResponse(exchange.getResponse());
         }
 
-        // 清理过期的计数器
-        requestCountMap.entrySet().removeIf(entry -> {
-            String[] parts = entry.getKey().split("_");
-            long keyTime = Long.parseLong(parts[parts.length - 1]);
-            return currentTime - keyTime > TIME_WINDOW * 3;
-        });
-
         return chain.filter(exchange);
+    }
+
+    /**
+     * 令牌桶实现
+     */
+    private static class TokenBucket {
+        private final int capacity;
+        private final double refillRate;
+        private double tokens;
+        private long lastRefillTime;
+
+        public TokenBucket(int capacity, double refillRate) {
+            this.capacity = capacity;
+            this.refillRate = refillRate;
+            this.tokens = capacity;
+            this.lastRefillTime = System.nanoTime();
+        }
+
+        public synchronized boolean tryConsume() {
+            refill();
+            if (tokens >= 1) {
+                tokens -= 1;
+                return true;
+            }
+            return false;
+        }
+
+        private void refill() {
+            long now = System.nanoTime();
+            double elapsed = (now - lastRefillTime) / 1_000_000_000.0;
+            double newTokens = elapsed * refillRate;
+            tokens = Math.min(capacity, tokens + newTokens);
+            lastRefillTime = now;
+        }
     }
 
     /**
