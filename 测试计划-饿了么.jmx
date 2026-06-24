@@ -132,13 +132,13 @@
         <hashTree/>
       </hashTree>
       <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="线程组2-限流器测试(效果明显)">
-        <stringProp name="TestPlan.comments">50线程×3轮=150请求。限流阈值10次/2秒/IP，每轮约40个请求被拦截返回429。</stringProp>
+        <stringProp name="TestPlan.comments">50线程同时开火，限流阈值10次/2秒/IP，约10个返回200，约40个返回429。</stringProp>
         <intProp name="ThreadGroup.num_threads">50</intProp>
         <intProp name="ThreadGroup.ramp_time">0</intProp>
         <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
         <stringProp name="ThreadGroup.on_sample_error">continue</stringProp>
         <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="循环控制器">
-          <stringProp name="LoopController.loops">3</stringProp>
+          <stringProp name="LoopController.loops">1</stringProp>
           <boolProp name="LoopController.continue_forever">false</boolProp>
         </elementProp>
       </ThreadGroup>
