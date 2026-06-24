@@ -44,6 +44,11 @@ public class GatewayRateLimiterConfig {
                         String.valueOf(rl.getMetrics().getAvailablePermissions()));
                 return Mono.just(new Response(allowed, headers));
             }
+
+            @Override
+            public Object getConfig() {
+                return null;
+            }
         };
     }
 
