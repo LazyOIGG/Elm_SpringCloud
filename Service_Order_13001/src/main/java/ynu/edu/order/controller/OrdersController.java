@@ -35,7 +35,8 @@ public class OrdersController {
     }
 
     public ApiResponse<Integer> createOrdersDown(Orders orders, Throwable t) {
-        log.warn("创建订单触发舱壁降级: {}", t.getMessage());
+        log.warn("[隔板降级] 类型: @Bulkhead | 接口: /OrdersController/createOrders | 原因: {}",
+                t.getMessage());
         return ApiResponse.error("服务繁忙，请稍后重试");
     }
 
@@ -52,7 +53,8 @@ public class OrdersController {
     }
 
     public ApiResponse<List<Integer>> createBatchOrdersDown(List<Orders> ordersList, Throwable t) {
-        log.warn("批量创建订单触发舱壁降级: {}", t.getMessage());
+        log.warn("[隔板降级] 类型: @Bulkhead | 接口: /OrdersController/createBatchOrders | 原因: {}",
+                t.getMessage());
         return ApiResponse.error("服务繁忙，请稍后重试");
     }
 
@@ -64,7 +66,8 @@ public class OrdersController {
     }
 
     public ApiResponse<Orders> getOrdersByIdDown(Integer orderId, Throwable t) {
-        log.warn("查询订单详情触发限流降级: {}", t.getMessage());
+        log.warn("[限流降级] 类型: @RateLimiter | 接口: /OrdersController/getOrdersById | 原因: {}",
+                t.getMessage());
         return ApiResponse.error("请求过于频繁，请稍后重试");
     }
 
@@ -82,7 +85,8 @@ public class OrdersController {
     }
 
     public ApiResponse<List<Orders>> listOrdersByUserIdDown(String userId, Throwable t) {
-        log.warn("查询用户订单触发舱壁降级: {}", t.getMessage());
+        log.warn("[隔板降级] 类型: @Bulkhead | 接口: /OrdersController/listOrdersByUserId | 原因: {}",
+                t.getMessage());
         return ApiResponse.error("服务繁忙，请稍后重试");
     }
 
@@ -111,7 +115,8 @@ public class OrdersController {
     }
 
     public ApiResponse<String> payOrdersDown(Integer orderId, Throwable t) {
-        log.warn("支付订单触发限流降级: {}", t.getMessage());
+        log.warn("[限流降级] 类型: @RateLimiter | 接口: /OrdersController/payOrders | 原因: {}",
+                t.getMessage());
         return ApiResponse.error("请求过于频繁，请稍后重试");
     }
 }

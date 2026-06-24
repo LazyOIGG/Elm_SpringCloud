@@ -30,7 +30,8 @@ public class CartController {
     }
 
     public ApiResponse<List<Cart>> listCartDown(Cart cart, Throwable t) {
-        log.warn("查询购物车触发舱壁降级: {}", t.getMessage());
+        log.warn("[隔板降级] 类型: @Bulkhead | 接口: /CartController/listCart | 原因: {}",
+                t.getMessage());
         return ApiResponse.error("服务繁忙，请稍后重试");
     }
 
@@ -47,7 +48,8 @@ public class CartController {
     }
 
     public ApiResponse<String> saveCartDown(Cart cart, Throwable t) {
-        log.warn("添加购物车触发限流降级: {}", t.getMessage());
+        log.warn("[限流降级] 类型: @RateLimiter | 接口: /CartController/saveCart | 原因: {}",
+                t.getMessage());
         return ApiResponse.error("请求过于频繁，请稍后重试");
     }
 

@@ -15,21 +15,12 @@ import java.util.Map;
 @RestController
 public class FallbackController {
 
-    /**
-     * 降级处理接口 - 支持所有HTTP方法
-     * 当后端服务不可用时，CircuitBreaker会转发请求到这里
-     *
-     * 根据不同场景返回不同状态码：
-     * - 503 SERVICE_UNAVAILABLE: 服务不可用（连接失败、熔断打开）
-     * - 504 GATEWAY_TIMEOUT: 服务响应超时
-     * - 502 BAD_GATEWAY: 服务返回错误
-     */
     @RequestMapping("/fallback")
     public Mono<ResponseEntity<Map<String, Object>>> fallback(ServerWebExchange exchange) {
         String path = exchange.getRequest().getURI().getPath();
         String method = exchange.getRequest().getMethod().name();
 
-        log.warn("触发降级处理: {} {}", method, path);
+        log.warn("[熔断降级] 服务不可用 | 类型: CircuitBreaker | 接口: {} {} | 原因: 下游服务连接失败或响应超时", method, path);
 
         Map<String, Object> result = new HashMap<>();
         result.put("code", -1);
@@ -37,7 +28,6 @@ public class FallbackController {
         result.put("data", null);
         result.put("path", path);
 
-        // 默认返回 503，前端拦截器会跳转到降级页面
         return Mono.just(ResponseEntity
                 .status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(result));

@@ -41,7 +41,8 @@ public class UserController {
     }
 
     public ApiResponse<UserDTO> getUserByIdByPassDown(User user, Throwable t) {
-        log.warn("用户登录触发舱壁降级: {}", t.getMessage());
+        log.warn("[隔板降级] 类型: @Bulkhead | 接口: /UserController/getUserByIdByPass | 原因: {}",
+                t.getMessage());
         return ApiResponse.error("服务繁忙，请稍后重试");
     }
 
@@ -65,7 +66,8 @@ public class UserController {
     }
 
     public ApiResponse<String> saveUserDown(User user, Throwable t) {
-        log.warn("用户注册触发限流降级: {}", t.getMessage());
+        log.warn("[限流降级] 类型: @RateLimiter | 接口: /UserController/saveUser | 原因: {}",
+                t.getMessage());
         return ApiResponse.error("请求过于频繁，请稍后重试");
     }
 }
