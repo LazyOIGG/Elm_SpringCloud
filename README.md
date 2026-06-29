@@ -14,39 +14,18 @@
 
 ## 系统架构
 
-```
-                           ┌─────────────────┐
-                           │  前端 (Vue 3)    │
-                           │ localhost:5173   │
-                           └────────┬────────┘
-                                    │
-                                    ▼
-┌──────────────────────────────────────────────────────────────────┐
-│                     Gateway 网关 (:9000)                         │
-│            路由转发 │ Token 认证 │ 熔断降级 │ CORS               │
-└──────────────┬──────────────────┬──────────────────┬─────────────┘
-               │                  │                  │
-               ▼                  ▼                  ▼
-    ┌─────────────────┐ ┌─────────────────┐ ┌─────────────────┐
-    │  Eureka 集群     │ │  Config 集群     │ │   业务服务集群    │
-    │  :21000/01/02   │ │  :20000/01/02   │ │                 │
-    └─────────────────┘ └─────────────────┘ └────────┬────────┘
-                                                      │
-                          ┌───────────────────────────┼───────────────────────────┐
-                          │                           │                           │
-                          ▼                           ▼                           ▼
-               ┌──────────────────┐       ┌──────────────────┐       ┌──────────────────┐
-               │  Business 服务    │       │   Cart 服务       │       │   Order 服务     │
-               │  :11000/01/02    │◄──────│  :12000/01/02    │       │  :13000/01/02    │
-               │  商家/菜品管理    │  Feign│  购物车管理       │       │  订单管理        │
-               └──────────────────┘       └──────────────────┘       └────────┬───────┘
-                                                                               │ Feign
-                                                                               ▼
-                                                                    ┌──────────────────┐
-                                                                    │   User 服务      │
-                                                                    │  :14000/01/02    │
-                                                                    │  用户/地址管理    │
-                                                                    └──────────────────┘
+```mermaid
+flowchart TD
+    FE["前端 Vue 3<br/>localhost:8086"] --> GW["Gateway 网关<br/>:9000<br/>路由 / CORS / Token / 熔断"]
+    GW --> EU["Eureka 集群<br/>:21000 / :21001 / :21002"]
+    GW --> CFG["Config 集群<br/>:20000 / :20001 / :20002"]
+    GW --> BIZ["Business 服务集群<br/>:11000 / :11001 / :11002<br/>商家 / 菜品"]
+    GW --> CART["Cart 服务集群<br/>:12000 / :12001 / :12002<br/>购物车"]
+    GW --> ORD["Order 服务集群<br/>:13000 / :13001 / :13002<br/>订单"]
+    GW --> USER["User 服务集群<br/>:14000 / :14001 / :14002<br/>用户 / 地址"]
+    ORD -. "Feign 查询商家和食品展示信息" .-> BIZ
+    CFG --> GIT["Elm_SpringCloud_Config<br/>Git 配置仓库"]
+    CFG --> MQ["RabbitMQ<br/>Spring Cloud Bus"]
 ```
 
 ## 模块说明
@@ -112,7 +91,7 @@
 
 ### 用户模块
 - 手机号注册/登录
-- Token 认证（UUID Token，网关统一校验）
+- Bearer Token 认证（当前网关校验 Authorization 头，生产环境可替换为 JWT 签名校验）
 - 收货地址管理（增删改查）
 
 ### 商家模块
@@ -164,6 +143,8 @@
 - RabbitMQ 3.x（Config Bus 依赖）
 - Node.js 20+（前端）
 
+> 本地运行时，Eureka 配置使用了 `eurekaService21000`、`eurekaService21001`、`eurekaService21002` 三个主机名。请在 hosts 文件中映射到 `127.0.0.1`，或将各模块配置中的 `defaultZone` 改为 localhost 地址。
+
 ### 后端启动
 
 ```bash
@@ -204,7 +185,7 @@ npm install
 npm run dev
 ```
 
-访问 http://localhost:5173
+访问 http://localhost:8086
 
 ## API 文档
 
@@ -267,13 +248,13 @@ npm run dev
 mvn test
 
 # 运行单个模块测试
-mvn test -pl Service_Business_11000
+mvn test -pl Service_Business_11000 -am
 
 # 运行指定测试类
-mvn test -pl Service_Business_11000 -Dtest=BusinessControllerTest
+mvn test -pl Service_Business_11000 -am -Dtest=BusinessControllerTest
 ```
 
-测试统计：6 个控制器、25 个接口、49 个测试用例。
+测试用例在三个业务实例目录中各保留一份，单个实例覆盖 Business、Food、Cart、Orders、User、DeliveryAddress 6 个控制器。当前仓库共包含 144 个 `@Test` 用例，通常可按单个服务实例运行以避免重复执行相同测试。
 
 ### JMeter 压力测试
 
@@ -339,11 +320,11 @@ Elm_SpringCloud/
 
 ## 跨服务调用关系
 
-| 调用方   | 被调用方     | Feign 接口              | 降级策略              |
-|-------|----------|-----------------------|-------------------|
-| Cart  | Business | BusinessServiceClient | 返回默认商家信息 / 空食品列表  |
-| Order | Business | BusinessServiceClient | 返回默认商家信息 / 默认食品信息 |
-| Order | Cart     | CartServiceClient     | 返回空购物车列表          |
+| 调用方   | 被调用方     | Feign 接口              | 当前用途              | 降级策略              |
+|-------|----------|-----------------------|-------------------|-------------------|
+| Order | Business | BusinessServiceClient | 查询订单详情时补充商家和食品信息 | 返回默认商家信息 / 默认食品信息 |
+
+> 代码中还保留了部分预留 Feign 客户端类，用于后续扩展购物车与订单服务之间的查询编排；当前主业务流程主要使用 Order → Business 的远程调用。
 
 ## 常见问题
 
