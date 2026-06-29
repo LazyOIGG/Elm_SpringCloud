@@ -1,5 +1,9 @@
 server:
   port: 9000
+elm:
+  loadbalancer:
+    # 可选值: three-times, random
+    strategy: three-times
 spring:
   application:
     name: gateway-server
