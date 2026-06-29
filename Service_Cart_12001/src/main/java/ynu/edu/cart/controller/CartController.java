@@ -8,6 +8,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
 import ynu.edu.cart.service.ICartService;
+import ynu.edu.config.ConfigMessageProvider;
 import ynu.edu.entity.Cart;
 import ynu.edu.dto.ApiResponse;
 
@@ -21,6 +22,13 @@ import java.util.List;
 public class CartController {
 
     private final ICartService cartService;
+    private final ConfigMessageProvider configMessageProvider;
+
+    @GetMapping("/configMessage")
+    @Operation(summary = "查看动态配置消息")
+    public ApiResponse<String> configMessage() {
+        return ApiResponse.success(configMessageProvider.getMessage());
+    }
 
     @PostMapping("/listCart")
     @Operation(summary = "查询购物车")

@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
+import ynu.edu.config.ConfigMessageProvider;
 import ynu.edu.dto.ApiResponse;
 import ynu.edu.order.service.IOrdersService;
 import ynu.edu.entity.Orders;
@@ -21,6 +22,13 @@ import java.util.List;
 public class OrdersController {
 
     private final IOrdersService ordersService;
+    private final ConfigMessageProvider configMessageProvider;
+
+    @GetMapping("/configMessage")
+    @Operation(summary = "查看动态配置消息")
+    public ApiResponse<String> configMessage() {
+        return ApiResponse.success(configMessageProvider.getMessage());
+    }
 
     @PostMapping("/createOrders")
     @Operation(summary = "创建订单")

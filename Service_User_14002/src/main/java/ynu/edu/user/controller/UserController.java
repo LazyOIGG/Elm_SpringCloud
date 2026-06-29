@@ -7,6 +7,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
+import ynu.edu.config.ConfigMessageProvider;
 import ynu.edu.dto.ApiResponse;
 import ynu.edu.dto.UserDTO;
 import ynu.edu.util.TokenStore;
@@ -21,6 +22,13 @@ import ynu.edu.entity.User;
 public class UserController {
 
     private final IUserService userService;
+    private final ConfigMessageProvider configMessageProvider;
+
+    @GetMapping("/configMessage")
+    @Operation(summary = "查看动态配置消息")
+    public ApiResponse<String> configMessage() {
+        return ApiResponse.success(configMessageProvider.getMessage());
+    }
 
     @PostMapping("/getUserByIdByPass")
     @Operation(summary = "用户登录", description = "根据用户ID和密码登录")
