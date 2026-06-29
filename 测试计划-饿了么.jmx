@@ -2,15 +2,41 @@
 <jmeterTestPlan version="1.2" properties="5.0" jmeter="5.6.3">
   <hashTree>
     <TestPlan guiclass="TestPlanGui" testclass="TestPlan" testname="饿了么外卖系统-容错策略测试">
+      <boolProp name="TestPlan.serialize_threadgroups">true</boolProp>
       <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="用户定义的变量">
         <collectionProp name="Arguments.arguments"/>
       </elementProp>
-      <boolProp name="TestPlan.functional_mode">false</boolProp>
-      <boolProp name="TestPlan.serialize_threadgroups">false</boolProp>
     </TestPlan>
     <hashTree>
-      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="线程组1-熔断器测试(停Business服务后运行)" enabled="false">
-        <stringProp name="TestPlan.comments">5线程×50次=250请求。停止Business服务后运行，观察超时→熔断→503降级。</stringProp>
+      <SetupThreadGroup guiclass="SetupThreadGroupGui" testclass="SetupThreadGroup" testname="setUp-重置Resilience4j计数器">
+        <stringProp name="TestPlan.comments">每次运行前清理 JSR223 断言计数，避免 JMeter GUI 多次运行时复用旧结果。</stringProp>
+        <intProp name="ThreadGroup.num_threads">1</intProp>
+        <intProp name="ThreadGroup.ramp_time">0</intProp>
+        <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
+        <stringProp name="ThreadGroup.on_sample_error">stoptest</stringProp>
+        <elementProp name="ThreadGroup.main_controller" elementType="LoopController" guiclass="LoopControlPanel" testclass="LoopController" testname="循环控制器">
+          <stringProp name="LoopController.loops">1</stringProp>
+          <boolProp name="LoopController.continue_forever">false</boolProp>
+        </elementProp>
+      </SetupThreadGroup>
+      <hashTree>
+        <JSR223Sampler guiclass="TestBeanGUI" testclass="JSR223Sampler" testname="重置Resilience4j断言计数器">
+          <stringProp name="cacheKey">true</stringProp>
+          <stringProp name="filename"></stringProp>
+          <stringProp name="parameters"></stringProp>
+          <stringProp name="script">
+import java.util.concurrent.ConcurrentHashMap
+props.put(&apos;elm.resilience.counters&apos;, new ConcurrentHashMap())
+SampleResult.setResponseCode(&apos;200&apos;)
+SampleResult.setResponseMessage(&apos;Resilience4j counters reset&apos;)
+SampleResult.setSuccessful(true)
+          </stringProp>
+          <stringProp name="scriptLanguage">groovy</stringProp>
+        </JSR223Sampler>
+        <hashTree/>
+      </hashTree>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="线程组1-网关熔断器测试(停Business服务后单独启用)" enabled="false">
+        <stringProp name="TestPlan.comments">需要先停止全部 Business 服务实例，再单独启用该线程组运行；断言网关 CircuitBreaker fallback 返回 HTTP 503 和 code=-1。</stringProp>
         <intProp name="ThreadGroup.num_threads">5</intProp>
         <intProp name="ThreadGroup.ramp_time">1</intProp>
         <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
@@ -55,8 +81,28 @@
             <collectionProp name="Arguments.arguments"/>
           </elementProp>
         </HTTPSamplerProxy>
-        <hashTree/>
-        <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="查看结果树" enabled="true">
+        <hashTree>
+          <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="断言-网关熔断返回503降级响应" enabled="true">
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="script">
+def body = prev.getResponseDataAsString()
+if (prev.getResponseCode() != &apos;503&apos;) {
+    AssertionResult.setFailure(true)
+    AssertionResult.setFailureMessage(&quot;期望网关熔断返回 HTTP 503，实际为 ${prev.getResponseCode()}，响应体：${body}&quot;)
+    return
+}
+if (!body.contains(&apos;&quot;code&quot;:-1&apos;) || !body.contains(&apos;&quot;path&quot;&apos;)) {
+    AssertionResult.setFailure(true)
+    AssertionResult.setFailureMessage(&quot;期望网关 fallback 响应体包含 code=-1 和 path，实际响应体：${body}&quot;)
+}
+            </stringProp>
+            <stringProp name="scriptLanguage">groovy</stringProp>
+          </JSR223Assertion>
+          <hashTree/>
+        </hashTree>
+        <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="查看结果树">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
             <name>saveConfig</name>
@@ -93,7 +139,7 @@
           <stringProp name="filename"></stringProp>
         </ResultCollector>
         <hashTree/>
-        <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="聚合报告" enabled="true">
+        <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="聚合报告">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
             <name>saveConfig</name>
@@ -131,8 +177,8 @@
         </ResultCollector>
         <hashTree/>
       </hashTree>
-      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="线程组2-限流器测试(30并发无循环)">
-        <stringProp name="TestPlan.comments">30线程同时开火，Cart限流20次/2秒，观察429响应。</stringProp>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="线程组2-服务限流器测试(直连Cart 12000，30并发)">
+        <stringProp name="TestPlan.comments">直连单个 Cart 实例，30线程同时请求 /CartController/saveCart；rateLimiterA=20次/2秒，至少应出现部分 code=-1 的限流降级响应。服务级 fallback 通常仍返回 HTTP 200，不断言 429。</stringProp>
         <intProp name="ThreadGroup.num_threads">30</intProp>
         <intProp name="ThreadGroup.ramp_time">0</intProp>
         <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
@@ -143,9 +189,9 @@
         </elementProp>
       </ThreadGroup>
       <hashTree>
-        <ConfigTestElement guiclass="HttpDefaultsGui" testclass="ConfigTestElement" testname="HTTP请求默认值" enabled="true">
+        <ConfigTestElement guiclass="HttpDefaultsGui" testclass="ConfigTestElement" testname="HTTP请求默认值">
           <stringProp name="HTTPSampler.domain">localhost</stringProp>
-          <stringProp name="HTTPSampler.port">9000</stringProp>
+          <stringProp name="HTTPSampler.port">12000</stringProp>
           <stringProp name="HTTPSampler.protocol">http</stringProp>
           <stringProp name="HTTPSampler.contentEncoding">UTF-8</stringProp>
           <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" testname="用户定义的变量">
@@ -154,7 +200,7 @@
           <stringProp name="HTTPSampler.implementation">HttpClient4</stringProp>
         </ConfigTestElement>
         <hashTree/>
-        <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="HTTP信息头管理器" enabled="true">
+        <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="HTTP信息头管理器">
           <collectionProp name="HeaderManager.headers">
             <elementProp name="" elementType="Header">
               <stringProp name="Header.name">Content-Type</stringProp>
@@ -167,12 +213,12 @@
           </collectionProp>
         </HeaderManager>
         <hashTree/>
-        <SyncTimer guiclass="TestBeanGUI" testclass="SyncTimer" testname="同步定时器-30线程集合点" enabled="true">
-          <intProp name="groupSize">200</intProp>
-          <longProp name="timeoutInMs">15000</longProp>
+        <SyncTimer guiclass="TestBeanGUI" testclass="SyncTimer" testname="同步定时器-30线程集合点">
+          <intProp name="groupSize">30</intProp>
+          <longProp name="timeoutInMs">10000</longProp>
         </SyncTimer>
         <hashTree/>
-        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="添加购物车-测试Cart限流(20次/2秒)" enabled="true">
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="添加购物车-测试Cart限流(20次/2秒)">
           <stringProp name="HTTPSampler.path">/CartController/saveCart</stringProp>
           <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
           <stringProp name="HTTPSampler.method">POST</stringProp>
@@ -182,13 +228,56 @@
             <collectionProp name="Arguments.arguments">
               <elementProp name="" elementType="HTTPArgument">
                 <boolProp name="HTTPArgument.always_encode">false</boolProp>
-                <stringProp name="Argument.value">{{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;userId{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;u001{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;,{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;businessId{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:1,{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;foodId{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:1,{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;quantity{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:1}</stringProp>
+                <stringProp name="Argument.value">{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1,&quot;foodId&quot;:1,&quot;quantity&quot;:1}</stringProp>
                 <stringProp name="Argument.metadata">=</stringProp>
               </elementProp>
             </collectionProp>
           </elementProp>
         </HTTPSamplerProxy>
-        <hashTree/>
+        <hashTree>
+          <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="断言-统计Cart限流降级响应">
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="script">
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+
+def counters = props.get(&apos;elm.resilience.counters&apos;)
+if (counters == null) {
+    counters = new ConcurrentHashMap()
+    props.put(&apos;elm.resilience.counters&apos;, counters)
+}
+def total = counters.computeIfAbsent(&apos;cartRateLimit.total&apos;, { new AtomicInteger(0) }).incrementAndGet()
+def limitedCounter = counters.computeIfAbsent(&apos;cartRateLimit.limited&apos;, { new AtomicInteger(0) })
+def badCounter = counters.computeIfAbsent(&apos;cartRateLimit.bad&apos;, { new AtomicInteger(0) })
+def body = prev.getResponseDataAsString()
+
+if (prev.getResponseCode() != &apos;200&apos;) {
+    badCounter.incrementAndGet()
+}
+if (body.contains(&apos;&quot;code&quot;:-1&apos;) &amp;&amp; body.contains(&apos;请求过于频繁&apos;)) {
+    limitedCounter.incrementAndGet()
+}
+
+if (total == 30) {
+    def limited = limitedCounter.get()
+    def bad = badCounter.get()
+    if (bad &gt; 0) {
+        AssertionResult.setFailure(true)
+        AssertionResult.setFailureMessage(&quot;Cart 限流测试出现 ${bad} 个非 HTTP 200 响应；服务级 RateLimiter fallback 应返回 HTTP 200&quot;)
+        return
+    }
+    if (limited &lt; 1) {
+        AssertionResult.setFailure(true)
+        AssertionResult.setFailureMessage(&quot;30 并发直连 Cart 12000 未观察到限流降级响应；请确认 service-cart-dev.yml 已加载且 rateLimiterA=20/2s&quot;)
+    }
+}
+            </stringProp>
+            <stringProp name="scriptLanguage">groovy</stringProp>
+          </JSR223Assertion>
+          <hashTree/>
+        </hashTree>
         <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="查看结果树-限流">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
@@ -226,7 +315,7 @@
           <stringProp name="filename"></stringProp>
         </ResultCollector>
         <hashTree/>
-        <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="聚合报告-限流" enabled="true">
+        <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="聚合报告-限流">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
             <name>saveConfig</name>
@@ -306,7 +395,18 @@
             <collectionProp name="Arguments.arguments"/>
           </elementProp>
         </HTTPSamplerProxy>
-        <hashTree/>
+        <hashTree>
+          <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="断言-无Token返回401" enabled="true">
+            <collectionProp name="Asserion.test_strings">
+              <stringProp name="51509">401</stringProp>
+            </collectionProp>
+            <stringProp name="Assertion.custom_message">无 Token 访问非白名单接口应返回 HTTP 401</stringProp>
+            <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+            <boolProp name="Assertion.assume_success">false</boolProp>
+            <intProp name="Assertion.test_type">8</intProp>
+          </ResponseAssertion>
+          <hashTree/>
+        </hashTree>
         <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="HTTP信息头-有Token" enabled="true">
           <collectionProp name="HeaderManager.headers">
             <elementProp name="" elementType="Header">
@@ -330,7 +430,18 @@
             <collectionProp name="Arguments.arguments"/>
           </elementProp>
         </HTTPSamplerProxy>
-        <hashTree/>
+        <hashTree>
+          <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="断言-有Token返回200" enabled="true">
+            <collectionProp name="Asserion.test_strings">
+              <stringProp name="49586">200</stringProp>
+            </collectionProp>
+            <stringProp name="Assertion.custom_message">有 Bearer Token 访问非白名单接口应通过网关认证</stringProp>
+            <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+            <boolProp name="Assertion.assume_success">false</boolProp>
+            <intProp name="Assertion.test_type">8</intProp>
+          </ResponseAssertion>
+          <hashTree/>
+        </hashTree>
         <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="HTTP信息头-白名单" enabled="true">
           <collectionProp name="HeaderManager.headers">
             <elementProp name="" elementType="Header">
@@ -356,7 +467,18 @@
             </collectionProp>
           </elementProp>
         </HTTPSamplerProxy>
-        <hashTree/>
+        <hashTree>
+          <ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="断言-白名单登录返回200">
+            <collectionProp name="Asserion.test_strings">
+              <stringProp name="49586">200</stringProp>
+            </collectionProp>
+            <stringProp name="Assertion.custom_message">白名单登录接口无 Token 应返回 HTTP 200</stringProp>
+            <stringProp name="Assertion.test_field">Assertion.response_code</stringProp>
+            <boolProp name="Assertion.assume_success">false</boolProp>
+            <intProp name="Assertion.test_type">8</intProp>
+          </ResponseAssertion>
+          <hashTree/>
+        </hashTree>
         <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="查看结果树-认证" enabled="true">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
@@ -394,7 +516,7 @@
           <stringProp name="filename"></stringProp>
         </ResultCollector>
         <hashTree/>
-        <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="聚合报告-认证" enabled="true">
+        <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="聚合报告-认证">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
             <name>saveConfig</name>
@@ -432,8 +554,8 @@
         </ResultCollector>
         <hashTree/>
       </hashTree>
-      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="线程组4-隔板测试(25并发超过阈值20)" enabled="false">
-        <stringProp name="TestPlan.comments">25线程×3轮=75请求，超过@Bulkhead并发阈值20，超出的返回503降级。</stringProp>
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="线程组4-服务隔板测试(直连Business 11000，25并发)">
+        <stringProp name="TestPlan.comments">直连单个 Business 实例，25线程×3轮请求 /BusinessController/listAllBusiness；bulkheadA=20并发，至少应出现部分 code=-1 的隔板降级响应。服务级 fallback 通常仍返回 HTTP 200，不断言 503。</stringProp>
         <intProp name="ThreadGroup.num_threads">25</intProp>
         <intProp name="ThreadGroup.ramp_time">0</intProp>
         <boolProp name="ThreadGroup.same_user_on_next_iteration">true</boolProp>
@@ -446,7 +568,7 @@
       <hashTree>
         <ConfigTestElement guiclass="HttpDefaultsGui" testclass="ConfigTestElement" testname="HTTP请求默认值" enabled="true">
           <stringProp name="HTTPSampler.domain">localhost</stringProp>
-          <stringProp name="HTTPSampler.port">9000</stringProp>
+          <stringProp name="HTTPSampler.port">11000</stringProp>
           <stringProp name="HTTPSampler.protocol">http</stringProp>
           <stringProp name="HTTPSampler.contentEncoding">UTF-8</stringProp>
           <elementProp name="HTTPsampler.Arguments" elementType="Arguments" guiclass="HTTPArgumentsPanel" testclass="Arguments" testname="用户定义的变量">
@@ -455,7 +577,7 @@
           <stringProp name="HTTPSampler.implementation">HttpClient4</stringProp>
         </ConfigTestElement>
         <hashTree/>
-        <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="HTTP信息头管理器" enabled="true">
+        <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="HTTP信息头管理器">
           <collectionProp name="HeaderManager.headers">
             <elementProp name="" elementType="Header">
               <stringProp name="Header.name">Content-Type</stringProp>
@@ -468,12 +590,12 @@
           </collectionProp>
         </HeaderManager>
         <hashTree/>
-        <SyncTimer guiclass="TestBeanGUI" testclass="SyncTimer" testname="同步定时器-25线程集合点" enabled="true">
+        <SyncTimer guiclass="TestBeanGUI" testclass="SyncTimer" testname="同步定时器-25线程集合点">
           <intProp name="groupSize">25</intProp>
           <longProp name="timeoutInMs">10000</longProp>
         </SyncTimer>
         <hashTree/>
-        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="查所有商家-隔板(@Bulkhead)" enabled="true">
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="查所有商家-隔板(@Bulkhead)">
           <stringProp name="HTTPSampler.path">/BusinessController/listAllBusiness</stringProp>
           <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
           <stringProp name="HTTPSampler.method">POST</stringProp>
@@ -483,8 +605,51 @@
             <collectionProp name="Arguments.arguments"/>
           </elementProp>
         </HTTPSamplerProxy>
-        <hashTree/>
-        <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="查看结果树-隔板" enabled="true">
+        <hashTree>
+          <JSR223Assertion guiclass="TestBeanGUI" testclass="JSR223Assertion" testname="断言-统计Business隔板降级响应">
+            <stringProp name="cacheKey">true</stringProp>
+            <stringProp name="filename"></stringProp>
+            <stringProp name="parameters"></stringProp>
+            <stringProp name="script">
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
+
+def counters = props.get(&apos;elm.resilience.counters&apos;)
+if (counters == null) {
+    counters = new ConcurrentHashMap()
+    props.put(&apos;elm.resilience.counters&apos;, counters)
+}
+def total = counters.computeIfAbsent(&apos;businessBulkhead.total&apos;, { new AtomicInteger(0) }).incrementAndGet()
+def rejectedCounter = counters.computeIfAbsent(&apos;businessBulkhead.rejected&apos;, { new AtomicInteger(0) })
+def badCounter = counters.computeIfAbsent(&apos;businessBulkhead.bad&apos;, { new AtomicInteger(0) })
+def body = prev.getResponseDataAsString()
+
+if (prev.getResponseCode() != &apos;200&apos;) {
+    badCounter.incrementAndGet()
+}
+if (body.contains(&apos;&quot;code&quot;:-1&apos;) &amp;&amp; body.contains(&apos;服务繁忙&apos;)) {
+    rejectedCounter.incrementAndGet()
+}
+
+if (total == 75) {
+    def rejected = rejectedCounter.get()
+    def bad = badCounter.get()
+    if (bad &gt; 0) {
+        AssertionResult.setFailure(true)
+        AssertionResult.setFailureMessage(&quot;Business 隔板测试出现 ${bad} 个非 HTTP 200 响应；服务级 Bulkhead fallback 应返回 HTTP 200&quot;)
+        return
+    }
+    if (rejected &lt; 1) {
+        AssertionResult.setFailure(true)
+        AssertionResult.setFailureMessage(&quot;25 并发直连 Business 11000 未观察到隔板降级响应；请确认 service-business-dev.yml 已加载且 bulkheadA.max-concurrent-calls=20&quot;)
+    }
+}
+            </stringProp>
+            <stringProp name="scriptLanguage">groovy</stringProp>
+          </JSR223Assertion>
+          <hashTree/>
+        </hashTree>
+        <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="查看结果树-隔板">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
             <name>saveConfig</name>
@@ -521,7 +686,7 @@
           <stringProp name="filename"></stringProp>
         </ResultCollector>
         <hashTree/>
-        <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="聚合报告-隔板" enabled="true">
+        <ResultCollector guiclass="StatVisualizer" testclass="ResultCollector" testname="聚合报告-隔板">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
             <name>saveConfig</name>
@@ -612,7 +777,7 @@
           </elementProp>
         </HTTPSamplerProxy>
         <hashTree/>
-        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="查询所有商家" enabled="true">
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="查询所有商家">
           <stringProp name="HTTPSampler.path">/BusinessController/listAllBusiness</stringProp>
           <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
           <stringProp name="HTTPSampler.method">POST</stringProp>
@@ -633,14 +798,14 @@
             <collectionProp name="Arguments.arguments">
               <elementProp name="" elementType="HTTPArgument">
                 <boolProp name="HTTPArgument.always_encode">false</boolProp>
-                <stringProp name="Argument.value">{{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;userId{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;u001{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;,{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;businessId{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:1,{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;foodId{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:1,{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;quantity{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1}quot;:1}</stringProp>
+                <stringProp name="Argument.value">{&quot;userId&quot;:&quot;u001&quot;,&quot;businessId&quot;:1,&quot;foodId&quot;:1,&quot;quantity&quot;:1}</stringProp>
                 <stringProp name="Argument.metadata">=</stringProp>
               </elementProp>
             </collectionProp>
           </elementProp>
         </HTTPSamplerProxy>
         <hashTree/>
-        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="用户订单列表" enabled="true">
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="用户订单列表">
           <stringProp name="HTTPSampler.path">/OrdersController/listOrdersByUserId</stringProp>
           <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
           <stringProp name="HTTPSampler.method">POST</stringProp>
@@ -657,7 +822,7 @@
           </elementProp>
         </HTTPSamplerProxy>
         <hashTree/>
-        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="查询用户地址" enabled="true">
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="查询用户地址">
           <stringProp name="HTTPSampler.path">/DeliveryAddressController/listDeliveryAddressByUserId</stringProp>
           <boolProp name="HTTPSampler.follow_redirects">true</boolProp>
           <stringProp name="HTTPSampler.method">POST</stringProp>
@@ -674,7 +839,7 @@
           </elementProp>
         </HTTPSamplerProxy>
         <hashTree/>
-        <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="查看结果树-功能" enabled="true">
+        <ResultCollector guiclass="ViewResultsFullVisualizer" testclass="ResultCollector" testname="查看结果树-功能">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
             <name>saveConfig</name>

@@ -1,228 +1,374 @@
-# 饿了么外卖系统 - Spring Cloud 微服务架构
+# 饿了么外卖系统 - Spring Cloud 微服务版
+
+> 基于 Spring Cloud 2025 + Spring Boot 4.0 + JPA 构建的分布式外卖订餐系统
 
 ## 项目简介
 
-本项目是一个基于 Spring Cloud 的分布式微服务外卖系统，采用 DDD（领域驱动设计）架构，包含用户管理、商家管理、购物车、订单等核心业务模块。每个业务服务均部署为三节点集群，实现高可用和负载均衡。
+这是一个仿饿了么外卖平台的全栈项目，采用微服务架构设计，实现了商家浏览、菜品选购、购物车管理、订单创建与支付等核心业务流程。系统由三个独立仓库组成：
+
+| 仓库                                                                           | 说明        | 技术栈                                             |
+|------------------------------------------------------------------------------|-----------|-------------------------------------------------|
+| **Elm_SpringCloud**（本仓库）                                                     | 后端微服务集群   | Spring Cloud 2025.1.1 + Spring Boot 4.0.3 + JPA |
+| [Elm_SpringCloud_Config](https://github.com/LazyOIGG/Elm_SpringCloud_Config) | 远程配置文件仓库  | Git + Spring Cloud Config                       |
+| [elm-vue-springcloud](https://github.com/LazyOIGG/elm-vue-springcloud)       | 前端 SPA 应用 | Vue 3 + Element Plus + UnoCSS                   |
+
+## 系统架构
+
+```
+                           ┌─────────────────┐
+                           │  前端 (Vue 3)    │
+                           │ localhost:5173   │
+                           └────────┬────────┘
+                                    │
+                                    ▼
+┌──────────────────────────────────────────────────────────────────┐
+│                     Gateway 网关 (:9000)                         │
+│            路由转发 │ Token 认证 │ 熔断降级 │ CORS               │
+└──────────────┬──────────────────┬──────────────────┬─────────────┘
+               │                  │                  │
+               ▼                  ▼                  ▼
+    ┌─────────────────┐ ┌─────────────────┐ ┌─────────────────┐
+    │  Eureka 集群     │ │  Config 集群     │ │   业务服务集群    │
+    │  :21000/01/02   │ │  :20000/01/02   │ │                 │
+    └─────────────────┘ └─────────────────┘ └────────┬────────┘
+                                                      │
+                          ┌───────────────────────────┼───────────────────────────┐
+                          │                           │                           │
+                          ▼                           ▼                           ▼
+               ┌──────────────────┐       ┌──────────────────┐       ┌──────────────────┐
+               │  Business 服务    │       │   Cart 服务       │       │   Order 服务     │
+               │  :11000/01/02    │◄──────│  :12000/01/02    │       │  :13000/01/02    │
+               │  商家/菜品管理    │  Feign│  购物车管理       │       │  订单管理        │
+               └──────────────────┘       └──────────────────┘       └────────┬───────┘
+                                                                               │ Feign
+                                                                               ▼
+                                                                    ┌──────────────────┐
+                                                                    │   User 服务      │
+                                                                    │  :14000/01/02    │
+                                                                    │  用户/地址管理    │
+                                                                    └──────────────────┘
+```
+
+## 模块说明
+
+### 基础设施层
+
+| 模块                 | 端口          | 说明                           |
+|--------------------|-------------|------------------------------|
+| Eureka_21000/01/02 | 21000-21002 | 服务注册中心集群（3 节点互注，高可用）         |
+| Config_20000/01/02 | 20000-20002 | 配置中心集群（从 Git 仓库读取配置，Bus 热刷新） |
+| Gateway_9000       | 9000        | API 网关（统一路由、认证、熔断）           |
+
+### 业务服务层
+
+| 模块               | 端口          | 说明          | 核心接口       |
+|------------------|-------------|-------------|------------|
+| Service_Business | 11000-11002 | 商家服务（3 实例）  | 商家列表、菜品查询  |
+| Service_Cart     | 12000-12002 | 购物车服务（3 实例） | 购物车增删改查    |
+| Service_Order    | 13000-13002 | 订单服务（3 实例）  | 订单创建、支付、查询 |
+| Service_User     | 14000-14002 | 用户服务（3 实例）  | 登录注册、收货地址  |
+
+### 公共模块
+
+| 模块         | 说明                                   |
+|------------|--------------------------------------|
+| Elm_Common | 实体类（Entity）、DTO、ApiResponse 统一响应、工具类 |
 
 ## 技术栈
 
-| 技术                          | 版本       | 说明          |
-|-----------------------------|----------|-------------|
-| Spring Boot                 | 4.0.3    | 基础框架        |
-| Spring Cloud                | 2025.1.1 | 微服务框架       |
-| Spring Cloud Gateway        | 5.0.1    | API 网关      |
-| Spring Cloud Netflix Eureka | 5.0.1    | 服务注册与发现     |
-| Spring Cloud Config         | 5.0.1    | 配置中心        |
-| Spring Cloud OpenFeign      | 5.0.1    | 服务间调用       |
-| Spring Cloud LoadBalancer   | 5.0.1    | 客户端负载均衡     |
-| Spring Cloud Bus            | 5.0.1    | 消息总线（配置刷新）  |
-| Resilience4j                | 2.3.0    | 熔断降级        |
-| Spring Data JPA             | 4.0.3    | 数据持久化       |
-| Hibernate                   | 7.2.4    | ORM 框架      |
-| MySQL                       | 9.7.0    | 数据库         |
-| RabbitMQ                    | -        | 消息队列        |
-| Knife4j                     | 4.5.0    | API 文档      |
-| Lombok                      | 1.18.42  | 代码简化        |
+### 后端
 
-## 项目结构
+| 技术                          | 版本                | 说明                                            |
+|-----------------------------|-------------------|-----------------------------------------------|
+| Spring Boot                 | 4.0.3             | 基础框架                                          |
+| Spring Cloud                | 2025.1.1          | 微服务框架                                         |
+| Spring Cloud Gateway        | 5.0.1             | API 网关                                        |
+| Spring Cloud Netflix Eureka | 5.0.1             | 服务注册与发现                                       |
+| Spring Cloud Config         | 5.0.1             | 配置中心                                          |
+| Spring Cloud OpenFeign      | 5.0.1             | 声明式服务调用                                       |
+| Spring Cloud LoadBalancer   | 5.0.1             | 客户端负载均衡                                       |
+| Spring Cloud Bus            | 5.0.1             | 消息总线（配置刷新）                                    |
+| Resilience4j                | 2.3.0             | 熔断降级（CircuitBreaker / RateLimiter / Bulkhead） |
+| Spring Data JPA             | 4.0.3             | 数据持久化                                         |
+| Hibernate                   | 7.2.4             | ORM 框架                                        |
+| MySQL                       | 9.7.0 (connector) | 数据库                                           |
+| RabbitMQ                    | -                 | 消息队列（Config Bus 依赖）                           |
+| Knife4j                     | 4.5.0             | API 文档（OpenAPI 3）                             |
+| Lombok                      | 1.18.42           | 代码简化                                          |
+| JDK                         | 17                | Java 版本                                       |
 
-```
-Elm_SpringCloud/
-├── Elm_Common/                  # 公共模块（实体类、DTO、Feign 接口、工具类）
-│
-├── Service_Business_11000/      # 商家服务实例1（端口 11000）
-├── Service_Business_11001/      # 商家服务实例2（端口 11001）
-├── Service_Business_11002/      # 商家服务实例3（端口 11002）
-│
-├── Service_Cart_12000/          # 购物车服务实例1（端口 12000）
-├── Service_Cart_12001/          # 购物车服务实例2（端口 12001）
-├── Service_Cart_12002/          # 购物车服务实例3（端口 12002）
-│
-├── Service_Order_13000/         # 订单服务实例1（端口 13000）
-├── Service_Order_13001/         # 订单服务实例2（端口 13001）
-├── Service_Order_13002/         # 订单服务实例3（端口 13002）
-│
-├── Service_User_14000/          # 用户服务实例1（端口 14000）
-├── Service_User_14001/          # 用户服务实例2（端口 14001）
-├── Service_User_14002/          # 用户服务实例3（端口 14002）
-│
-├── Gateway_9000/                # API 网关（端口 9000）
-│
-├── Eureka_21000/                # 注册中心节点1（端口 21000）
-├── Eureka_21001/                # 注册中心节点2（端口 21001）
-├── Eureka_21002/                # 注册中心节点3（端口 21002）
-│
-├── Config_20000/                # 配置中心节点1（端口 20000）
-├── Config_20001/                # 配置中心节点2（端口 20001）
-└── Config_20002/                # 配置中心节点3（端口 20002）
-```
+### 前端
 
-## 端口分配
+| 技术           | 版本   | 说明                    |
+|--------------|------|-----------------------|
+| Vue          | 3.5  | 前端框架（Composition API） |
+| Vite         | 7.2  | 构建工具                  |
+| Element Plus | 2.13 | UI 组件库                |
+| UnoCSS       | 66.5 | 原子化 CSS 框架            |
+| Axios        | 1.13 | HTTP 客户端              |
+| Vue Router   | 4.6  | 前端路由                  |
 
-| 服务类型       | 端口范围          | 实例数 | 说明           |
-|------------|---------------|-----|--------------|
-| Gateway    | 9000          | 1   | API 网关       |
-| Eureka     | 21000-21002   | 3   | 注册中心集群       |
-| Config     | 20000-20002   | 3   | 配置中心集群       |
-| Business   | 11000-11002   | 3   | 商家服务集群       |
-| Cart       | 12000-12002   | 3   | 购物车服务集群      |
-| Order      | 13000-13002   | 3   | 订单服务集群       |
-| User       | 14000-14002   | 3   | 用户服务集群       |
+## 核心功能
 
-## 启动顺序
+### 用户模块
+- 手机号注册/登录
+- Token 认证（UUID Token，网关统一校验）
+- 收货地址管理（增删改查）
 
-### 第一步：Eureka 注册中心集群
+### 商家模块
+- 按分类浏览商家列表
+- 商家详情查看
+- 菜品列表展示
+
+### 购物车模块
+- 添加菜品到购物车（同菜品自动累加数量）
+- 修改购物车数量
+- 清空购物车
+
+### 订单模块
+- 创建订单（含订单明细）
+- 批量创建订单
+- 订单支付（模拟）
+- 按状态查询订单
+- 历史订单查看
+
+## 容错机制
+
+项目实现了完整的多层容错体系：
 
 ```
-Eureka_21000 → Eureka_21001 → Eureka_21002
+前端请求 → Gateway(9000)
+              ├─ AuthGlobalFilter      → 401 未授权
+              ├─ CircuitBreaker Filter → 503 熔断降级
+              └─ 路由转发 → 服务集群
+                             ├─ @RateLimiter → 限流降级
+                             ├─ @Bulkhead    → 隔板降级
+                             └─ FallbackFactory → Feign 熔断静默降级
 ```
 
-三个节点互相注册，形成高可用集群。全部启动后才能进行下一步。
+| 层级 | 组件              | 触发条件            | 效果          |
+|----|-----------------|-----------------|-------------|
+| 网关 | Token 认证        | 无 Token 访问受保护接口 | 401         |
+| 网关 | CircuitBreaker  | 下游服务失败率 > 阈值    | 503，等待后半开探测 |
+| 服务 | @RateLimiter    | 接口调用超过限流阈值      | 降级响应        |
+| 服务 | @Bulkhead       | 并发调用超过隔板阈值      | 降级响应        |
+| 服务 | FallbackFactory | Feign 调用下游服务失败  | 返回默认数据      |
 
-### 第二步：Config 配置中心集群
+## 快速开始
 
-```
-Config_20000 → Config_20001 → Config_20002
-```
+### 环境要求
 
-> **前置条件**：RabbitMQ 必须已启动（端口 5672），Config 使用 Spring Cloud Bus 实现配置刷新。
+- JDK 17+
+- Maven 3.8+
+- MySQL 8.x
+- RabbitMQ 3.x（Config Bus 依赖）
+- Node.js 20+（前端）
 
-### 第三步：业务服务集群
+### 后端启动
 
-每个服务至少启动一个实例，建议全部启动实现高可用：
+```bash
+# 1. 创建数据库并导入数据
+mysql -u root -p < elm.sql
 
-```
-# 商家服务（任选或全部启动）
-Service_Business_11000
-Service_Business_11001
-Service_Business_11002
+# 2. 修改远程配置
+# 编辑 Elm_SpringCloud_Config 仓库中的 service-*-dev.yml
+# 修改数据库连接信息和 RabbitMQ 配置
 
-# 购物车服务
-Service_Cart_12000
-Service_Cart_12001
-Service_Cart_12002
+# 3. 按顺序启动服务
 
-# 订单服务
-Service_Order_13000
-Service_Order_13001
-Service_Order_13002
+# 3.1 启动 Eureka 注册中心集群
+mvn spring-boot:run -pl Eureka_21000
+mvn spring-boot:run -pl Eureka_21001
+mvn spring-boot:run -pl Eureka_21002
 
-# 用户服务
-Service_User_14000
-Service_User_14001
-Service_User_14002
-```
+# 3.2 启动 Config 配置中心集群（需先启动 RabbitMQ）
+mvn spring-boot:run -pl Config_20000
+mvn spring-boot:run -pl Config_20001
+mvn spring-boot:run -pl Config_20002
 
-> **前置条件**：MySQL 数据库（端口 3306，数据库名 `elm`）和 RabbitMQ 必须已启动。
+# 3.3 启动业务服务（每个服务至少启动一个实例）
+mvn spring-boot:run -pl Service_Business_11000
+mvn spring-boot:run -pl Service_Cart_12000
+mvn spring-boot:run -pl Service_Order_13000
+mvn spring-boot:run -pl Service_User_14000
 
-### 第四步：API 网关
-
-```
-Gateway_9000
-```
-
-## 负载均衡
-
-项目使用 Spring Cloud LoadBalancer 实现客户端负载均衡：
-
-| 调用方式                | 说明                          |
-|--------------------|-----------------------------|
-| Gateway → 服务       | 通过 `lb://` URI 轮询分发请求到服务集群  |
-| 服务间调用（OpenFeign）  | Feign 客户端自动集成 LoadBalancer   |
-| 策略                  | 默认 Round Robin（轮询）          |
-
-Feign 调用超时配置（通过远程配置中心下发）：
-
-```yaml
-spring:
-  cloud:
-    openfeign:
-      client:
-        config:
-          default:
-            connectTimeout: 3000   # 连接超时 3 秒
-            readTimeout: 5000      # 读取超时 5 秒
-    loadbalancer:
-      health-check:
-        path: /actuator/health     # 健康检查路径
-        interval: 10s              # 检查间隔
-      cache:
-        ttl: 30s                   # 服务列表缓存时间
+# 3.4 启动 API 网关
+mvn spring-boot:run -pl Gateway_9000
 ```
 
-## API 网关路由
+### 前端启动
 
-所有外部请求通过 Gateway（端口 9000）访问：
+```bash
+cd elm-vue-springcloud
+npm install
+npm run dev
+```
 
-| 路径前缀                          | 转发服务    | 说明     |
-|-------------------------------|---------|--------|
-| /UserController/**            | service-user    | 用户管理   |
-| /DeliveryAddressController/** | service-user    | 收货地址管理 |
-| /BusinessController/**        | service-business | 商家管理   |
-| /FoodController/**            | service-business | 食品管理   |
-| /CartController/**            | service-cart    | 购物车管理  |
-| /OrdersController/**          | service-order   | 订单管理   |
+访问 http://localhost:5173
 
 ## API 文档
 
-每个服务实例启动后，可通过 Knife4j 访问 API 文档：
+启动服务后，通过 Knife4j 访问各服务的 API 文档：
 
-```
-http://localhost:{端口}/doc.html
-```
+| 服务       | 文档地址                            | 认证             |
+|----------|---------------------------------|----------------|
+| Business | http://localhost:11000/doc.html | admin / 123456 |
+| Cart     | http://localhost:12000/doc.html | admin / 123456 |
+| Order    | http://localhost:13000/doc.html | admin / 123456 |
+| User     | http://localhost:14000/doc.html | admin / 123456 |
 
-示例：
-- `http://localhost:11000/doc.html` — 商家服务实例1
-- `http://localhost:12000/doc.html` — 购物车服务实例1
+## 网关路由
+
+所有外部请求通过 Gateway（端口 9000）统一访问：
+
+| 路径前缀                          | 转发目标             | 说明     |
+|-------------------------------|------------------|--------|
+| /UserController/**            | service-user     | 用户管理   |
+| /DeliveryAddressController/** | service-user     | 收货地址管理 |
+| /BusinessController/**        | service-business | 商家管理   |
+| /FoodController/**            | service-business | 菜品管理   |
+| /CartController/**            | service-cart     | 购物车管理  |
+| /OrdersController/**          | service-order    | 订单管理   |
 
 ## 数据库
 
 所有业务服务连接同一个数据库 `elm`，包含以下表：
 
-| 表名              | 说明    | 关联服务   |
-|-----------------|-------|-------|
-| user            | 用户表   | 用户服务  |
-| deliveryaddress | 收货地址表 | 用户服务  |
-| business        | 商家表   | 商家服务  |
-| food            | 食品表   | 商家服务  |
-| cart            | 购物车表  | 购物车服务 |
-| orders          | 订单表   | 订单服务  |
-| orderdetailet   | 订单明细表 | 订单服务  |
+| 表名              | 说明    | 关联服务     |
+|-----------------|-------|----------|
+| user            | 用户表   | User     |
+| deliveryaddress | 收货地址表 | User     |
+| business        | 商家表   | Business |
+| food            | 菜品表   | Business |
+| cart            | 购物车表  | Cart     |
+| orders          | 订单表   | Order    |
+| orderdetailet   | 订单明细表 | Order    |
 
-## 环境要求
+## 端口分配
 
-- JDK 17+
-- MySQL 8.0+
-- RabbitMQ 3.8+
-- Maven 3.6+
+| 服务类型     | 端口范围        | 实例数 |
+|----------|-------------|-----|
+| Gateway  | 9000        | 1   |
+| Eureka   | 21000-21002 | 3   |
+| Config   | 20000-20002 | 3   |
+| Business | 11000-11002 | 3   |
+| Cart     | 12000-12002 | 3   |
+| Order    | 13000-13002 | 3   |
+| User     | 14000-14002 | 3   |
+
+## 测试
+
+### 单元测试
+
+项目使用 JUnit 5 + Mockito + MockMvc 进行控制器层单元测试，所有测试通过 Mock 服务层依赖，不连接真实数据库。
+
+```bash
+# 运行所有测试
+mvn test
+
+# 运行单个模块测试
+mvn test -pl Service_Business_11000
+
+# 运行指定测试类
+mvn test -pl Service_Business_11000 -Dtest=BusinessControllerTest
+```
+
+测试统计：6 个控制器、25 个接口、49 个测试用例。
+
+### JMeter 压力测试
+
+项目提供 JMeter 测试计划 `测试计划-饿了么.jmx`，覆盖：
+- 熔断器测试（停止下游服务 → 超时 → 503）
+- 限流器测试（高并发 → 触发限流）
+- Token 认证测试（401 / 200）
+- 隔板隔离测试（并发超限 → 降级）
+- 功能测试（全接口验证）
+
+## 配置管理
+
+### 远程配置仓库
+
+业务服务的配置存储在 [Elm_SpringCloud_Config](https://github.com/LazyOIGG/Elm_SpringCloud_Config) 仓库，通过 Spring Cloud Config Server 统一管理：
+
+- `service-business-dev.yml` - 商家服务配置
+- `service-cart-dev.yml` - 购物车服务配置
+- `service-order-dev.yml` - 订单服务配置
+- `service-user-dev.yml` - 用户服务配置
+
+### 配置热更新
+
+通过 Spring Cloud Bus + RabbitMQ 实现配置热更新：
+
+```bash
+# 刷新所有服务配置
+curl -X POST http://localhost:20000/actuator/busrefresh
+```
+
+## 项目结构
+
+```
+Elm_SpringCloud/
+├── pom.xml                              # 父 POM（统一版本管理）
+├── elm.sql                              # 数据库初始化脚本
+├── 测试计划-饿了么.jmx                    # JMeter 测试计划
+│
+├── Elm_Common/                          # 公共模块
+│   └── src/main/java/ynu/edu/
+│       ├── entity/                      # 实体类（JPA Entity）
+│       ├── dto/                         # DTO、ApiResponse
+│       └── util/                        # 工具类（TokenStore）
+│
+├── Gateway_9000/                        # API 网关
+│   └── src/main/java/ynu/edu/gateway/
+│       ├── AuthGlobalFilter.java        # 全局认证过滤器
+│       └── FallbackController.java      # 熔断降级控制器
+│
+├── Service_Business_1100{0,1,2}/        # 商家服务（3 实例）
+├── Service_Cart_1200{0,1,2}/            # 购物车服务（3 实例）
+├── Service_Order_1300{0,1,2}/           # 订单服务（3 实例）
+├── Service_User_1400{0,1,2}/            # 用户服务（3 实例）
+│
+├── Eureka_2100{0,1,2}/                  # Eureka 注册中心（3 节点）
+├── Config_2000{0,1,2}/                  # Config 配置中心（3 节点）
+│
+└── docs/                                # 项目文档
+    ├── 单元测试说明.md
+    ├── 集群调用延迟问题分析.md
+    └── 容错机制完整说明.md
+```
+
+## 跨服务调用关系
+
+| 调用方   | 被调用方     | Feign 接口              | 降级策略              |
+|-------|----------|-----------------------|-------------------|
+| Cart  | Business | BusinessServiceClient | 返回默认商家信息 / 空食品列表  |
+| Order | Business | BusinessServiceClient | 返回默认商家信息 / 默认食品信息 |
+| Order | Cart     | CartServiceClient     | 返回空购物车列表          |
 
 ## 常见问题
 
-### 1. 服务无法注册到 Eureka
+### 服务无法注册到 Eureka
+检查 Eureka 集群是否全部启动，确认 `defaultZone` 配置正确指向三个节点。
 
-检查 Eureka 集群是否全部启动，`defaultZone` 配置是否正确指向 `eurekaService21000:21000`、`eurekaService21001:21001`、`eurekaService21002:21002`。
+### 配置无法从 Config Server 拉取
+- 确认 Config Server 已启动
+- 确认 RabbitMQ 已启动（Config Bus 依赖）
+- 确认 GitHub 仓库 `Elm_SpringCloud_Config` 可访问
 
-### 2. 配置无法从 Config Server 拉取
-
-- 检查 Config Server 是否启动
-- 检查 RabbitMQ 是否启动（Config Bus 依赖 RabbitMQ）
-- 检查 GitHub 仓库 `Elm_SpringCloud_Config` 是否可访问
-
-### 3. Feign 调用超时
-
-- 检查目标服务是否注册到 Eureka
-- 如果集群中只有部分实例运行，LoadBalancer 可能轮询到未启动的实例
+### Feign 调用超时
+- 确认目标服务已注册到 Eureka
+- 如果集群只有部分实例运行，LoadBalancer 可能轮询到未启动的实例
 - 建议启动集群中的所有实例，或调整 Feign 超时配置
 
-### 4. 数据库连接失败
+### 前端出现 401
+请求未携带 Token。登录后 Token 自动保存到 sessionStorage，请求拦截器自动添加 Authorization 头。
 
-检查 MySQL 是否启动，数据库名是否为 `elm`，用户名密码是否正确。
+## 相关文档
 
-### 5. 前端无法调用后端
+- [单元测试说明](docs/单元测试说明.md)
+- [集群调用延迟问题分析](docs/集群调用延迟问题分析.md)
+- [容错机制完整说明](docs/容错机制完整说明.md)
 
-检查 Gateway 是否启动，前端 `baseURL` 是否指向 `http://localhost:9000`。
+## 许可证
 
-## 相关项目
-
-- 远程配置仓库：[Elm_SpringCloud_Config](https://github.com/LazyOIGG/Elm_SpringCloud_Config)
-- 前端项目：`E:\Code\Vue\elm-vue-springcloud`
+本项目仅供学习参考。
